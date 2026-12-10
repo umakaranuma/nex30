@@ -916,6 +916,207 @@ final exercise = Resolution(
   },
 );
 
+final gym = Resolution(
+  id: 'gym',
+  area: LifeArea.wellbeing,
+  title: 'Go to the gym regularly',
+  questions: const [
+    Question(
+      'experience',
+      'Where are you starting?',
+      options: ['New to the gym', 'Returning after a break', 'Already going'],
+    ),
+    Question(
+      'barrier',
+      'What gets in the way?',
+      options: [
+        'Finding time',
+        'Getting there',
+        'Knowing what to do',
+        'Staying consistent',
+      ],
+    ),
+    _daysQuestion,
+  ],
+  offer: (a, me, today) {
+    final days = spreadDays(_daysFrom(a['days'], me));
+    final starting = a['experience'] == 'New to the gym';
+    return PlanOffer(
+      outcome: 'Build a gym routine I can keep going.',
+      insight: a['barrier'] == null
+          ? null
+          : 'We will keep the first step small because ${a['barrier']!.toLowerCase()} can get in the way.',
+      measure: Measure.reflection,
+      firstSteps: [
+        FirstStep(
+          'visit',
+          'Make showing up easy',
+          starting
+              ? 'Visit the gym and get familiar with it'
+              : 'A short session counts',
+          [
+            _session(
+              'Go to the gym',
+              starting ? 20 : 30,
+              small: 'Get dressed and head there',
+              days: days,
+            ),
+          ],
+        ),
+        FirstStep('workout', 'Set workout days', 'A repeatable weekly rhythm', [
+          _session(
+            'Gym workout',
+            45,
+            small: 'Do a 10-minute workout',
+            days: days,
+          ),
+        ]),
+        _own,
+      ],
+      suggested: [
+        Suggested(_step('Prepare gym clothes', minutes: 5, days: days)),
+        Suggested(
+          _step('Plan next week\'s gym days', days: _sunday),
+          on: true,
+          choose: Choose.day,
+        ),
+      ],
+    );
+  },
+);
+
+final businessIdeas = Resolution(
+  id: 'business_ideas',
+  area: LifeArea.career,
+  title: 'Explore business ideas',
+  questions: const [
+    Question(
+      'interest',
+      'What kind of problem would you like to solve?',
+      kind: Ask.text,
+      hint: 'A problem people around me have...',
+    ),
+    Question(
+      'stage',
+      'Where are you now?',
+      options: [
+        'Looking for ideas',
+        'Have a few ideas',
+        'Have one idea to test',
+      ],
+    ),
+    _daysQuestion,
+  ],
+  offer: (a, me, today) {
+    final focus = (a['interest'] ?? '').trim();
+    final days = spreadDays(_daysFrom(a['days'], me));
+    return PlanOffer(
+      outcome: focus.isEmpty
+          ? 'Find and test one business idea with real people.'
+          : 'Explore a business idea around $focus and test it with real people.',
+      kind: GoalKind.project,
+      milestones: const [
+        'List three problems worth solving',
+        'Choose one idea to test',
+        'Talk to five potential customers',
+      ],
+      firstSteps: [
+        FirstStep(
+          'notice',
+          'Notice problems',
+          'Start with problems people actually have',
+          [
+            _step(
+              'Write down one problem people have',
+              minutes: 10,
+              small: 'Write one sentence',
+              days: days,
+            ),
+          ],
+        ),
+        FirstStep('test', 'Test an idea', 'Get feedback before building', [
+          _step(
+            'Ask someone about the problem',
+            minutes: 20,
+            small: 'Write one question',
+            days: days,
+          ),
+        ]),
+        _own,
+      ],
+      suggested: [
+        Suggested(
+          _step('Review ideas and choose the next test', days: _sunday),
+          on: true,
+          choose: Choose.day,
+        ),
+      ],
+    );
+  },
+);
+
+final earnMore = Resolution(
+  id: 'earn_more',
+  area: LifeArea.money,
+  title: 'Find ways to earn more',
+  questions: const [
+    Question(
+      'route',
+      'Which path interests you?',
+      options: [
+        'Grow at work',
+        'Find a better job',
+        'Freelance',
+        'Try a small business',
+        'Not sure',
+      ],
+    ),
+    _daysQuestion,
+  ],
+  offer: (a, me, today) {
+    final route = a['route'];
+    final days = spreadDays(_daysFrom(a['days'], me));
+    return PlanOffer(
+      outcome: 'Explore a realistic way to increase my income.',
+      insight: route == null || route == 'Not sure'
+          ? 'You can explore a few paths before choosing one.'
+          : 'You are interested in ${route.toLowerCase()}. Start with one practical step.',
+      kind: GoalKind.project,
+      milestones: const [
+        'Choose one income path',
+        'Test it with a small action',
+        'Review what worked',
+      ],
+      firstSteps: [
+        FirstStep('explore', 'Explore options', 'A short focused session', [
+          _session(
+            'Research one income option',
+            _minutes(me),
+            small: 'Write down one option',
+            days: days,
+          ),
+        ]),
+        FirstStep('act', 'Take one action', 'Try a small concrete step', [
+          _step(
+            'Take one step towards extra income',
+            minutes: 20,
+            small: 'Decide the next step',
+            days: days,
+          ),
+        ]),
+        _own,
+      ],
+      suggested: [
+        Suggested(
+          _step('Review what I learned this week', days: _sunday),
+          on: true,
+          choose: Choose.day,
+        ),
+      ],
+    );
+  },
+);
+
 final calm = Resolution(
   id: 'calm',
   area: LifeArea.wellbeing,
@@ -1252,12 +1453,15 @@ List<Resolution> catalog({bool includeDrinking = false}) => [
   confidence,
   grooming,
   money,
+  earnMore,
   sleep,
   exercise,
+  gym,
   calm,
   family,
   friends,
   career,
+  businessIdeas,
   if (includeDrinking) drinking,
 ];
 

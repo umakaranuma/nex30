@@ -16,10 +16,15 @@ import '../goals/action_editor.dart';
 /// One resolution waiting for its plan. [goalId] is set when it was saved for
 /// later earlier.
 class SetupRequest {
-  const SetupRequest(this.resolution, {this.goalId});
+  const SetupRequest(
+    this.resolution, {
+    this.goalId,
+    this.fromOnboarding = false,
+  });
 
   final Resolution resolution;
   final String? goalId;
+  final bool fromOnboarding;
 }
 
 /// A resolution kept for another time, without a plan.
@@ -134,7 +139,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   void _advance() {
     if (_index + 1 >= widget.requests.length) {
-      context.go('/today');
+      context.go(widget.requests.first.fromOnboarding ? '/start' : '/today');
       return;
     }
     for (final c in _fields.values) {

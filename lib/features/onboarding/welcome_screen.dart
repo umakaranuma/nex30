@@ -160,12 +160,14 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       for (final r in _picked)
         if (!first.contains(r)) savedForLater(r),
     ]);
-    await app.finishOnboarding();
     if (!mounted) return;
     if (first.isEmpty) {
-      context.go('/today');
+      context.go('/start');
     } else {
-      context.go('/setup', extra: [for (final r in first) SetupRequest(r)]);
+      context.go(
+        '/setup',
+        extra: [for (final r in first) SetupRequest(r, fromOnboarding: true)],
+      );
     }
   }
 

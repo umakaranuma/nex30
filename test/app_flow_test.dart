@@ -136,6 +136,12 @@ void main() {
       await clearMessages();
       await tap(find.text('Start this plan'));
 
+      expect(
+        find.text('A year of progress, one day at a time'),
+        findsOneWidget,
+      );
+      await tap(find.text('Continue without an account'));
+
       // Today: a short list with an honest time estimate.
       expect(find.text('Monday, 4 January'), findsOneWidget);
       expect(

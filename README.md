@@ -11,7 +11,8 @@ Flutter, Supabase, Brevo email OTP, RevenueCat (Google Play Billing) and Gemini.
 ## How it works
 
 - **Onboarding** asks one skippable question per screen, then each chosen
-  resolution asks its own few questions.
+  resolution asks its own few questions. A final summary shows what starts now,
+  what is saved for later, and a Free or Pro choice before optional registration.
 - **Plans are chosen, not assigned:** a first step, optional actions with their
   own days or times, and a summary before anything starts. All editable
   without AI. Resolutions not started now are saved for later.

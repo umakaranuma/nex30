@@ -100,6 +100,29 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       const SizedBox(height: Gap.m),
       ..._welcomeBack(data, planner, items),
       ..._reviewOffer(data),
+      if (open.isNotEmpty) ...[
+        AppCard(
+          borderColor: context.colors.accent,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Start here', style: context.texts.titleMedium),
+              const SizedBox(height: Gap.xs),
+              Text(open.first.action.title),
+              Text(
+                'One step at a time. If today is busy, we can make this easier.',
+                style: context.texts.bodySmall,
+              ),
+              TextButton.icon(
+                onPressed: () => showAdjustSheet(context, open.first.action),
+                icon: const Icon(Icons.auto_awesome_outlined),
+                label: const Text('Get help with this step'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: Gap.card),
+      ],
       for (final item in open)
         Padding(
           padding: const EdgeInsets.only(bottom: Gap.card),

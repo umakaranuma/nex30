@@ -54,7 +54,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   Future<void> _buy(PlanOption plan) async {
     // A subscription is tied to an account so it follows the user.
     if (!ref.read(appProvider).signedIn) {
-      context.push('/login');
+      context.push('/login?next=paywall');
       return;
     }
     setState(() => _busy = true);

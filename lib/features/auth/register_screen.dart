@@ -9,10 +9,16 @@ import 'auth_widgets.dart';
 
 /// Step one of creating an account or resetting a password: prove the email.
 class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key, this.email = '', this.reset = false});
+  const RegisterScreen({
+    super.key,
+    this.email = '',
+    this.reset = false,
+    this.nextPlan = false,
+  });
 
   final String email;
   final bool reset;
+  final bool nextPlan;
 
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
@@ -36,7 +42,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     try {
       await ref.read(appProvider.notifier).sendOtp(email, reset: widget.reset);
       if (mounted) {
-        context.push(widget.reset ? '/otp?reset=true' : '/otp', extra: email);
+        context.push(
+          widget.reset
+              ? '/otp?reset=true'
+              : widget.nextPlan
+              ? '/otp?next=paywall'
+              : '/otp',
+          extra: email,
+        );
       }
     } catch (e) {
       if (mounted) showMessage(context, friendlyError(e));

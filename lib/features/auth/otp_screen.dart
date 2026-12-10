@@ -10,10 +10,16 @@ import '../../core/widgets/ui.dart';
 import '../../state/app_controller.dart';
 
 class OtpScreen extends ConsumerStatefulWidget {
-  const OtpScreen({super.key, required this.email, this.reset = false});
+  const OtpScreen({
+    super.key,
+    required this.email,
+    this.reset = false,
+    this.nextPlan = false,
+  });
 
   final String email;
   final bool reset;
+  final bool nextPlan;
 
   @override
   ConsumerState<OtpScreen> createState() => _OtpScreenState();
@@ -60,7 +66,12 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
           .read(appProvider.notifier)
           .verifyCode(widget.email, _code.text, reset: widget.reset);
       // The code is used up, so this screen is replaced rather than stacked.
-      if (mounted) context.pushReplacement('/password', extra: widget.email);
+      if (mounted) {
+        context.pushReplacement(
+          widget.nextPlan ? '/password?next=paywall' : '/password',
+          extra: widget.email,
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       _code.clear();

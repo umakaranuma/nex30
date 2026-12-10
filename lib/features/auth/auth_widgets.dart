@@ -25,9 +25,11 @@ String? validateNewPassword(String? value) {
 void finishSignIn(
   GoRouter router,
   ScaffoldMessengerState messenger,
-  int paused,
-) {
+  int paused, {
+  bool openPaywall = false,
+}) {
   router.go('/today');
+  if (openPaywall) router.push('/paywall');
   if (paused > 0) {
     messenger.showSnackBar(
       SnackBar(

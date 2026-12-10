@@ -11,9 +11,10 @@ import 'auth_widgets.dart';
 /// Last step: the email is verified, now it gets a password. The account is not
 /// connected to this phone until the password is saved.
 class PasswordScreen extends ConsumerStatefulWidget {
-  const PasswordScreen({super.key, required this.email});
+  const PasswordScreen({super.key, required this.email, this.nextPlan = false});
 
   final String email;
+  final bool nextPlan;
 
   @override
   ConsumerState<PasswordScreen> createState() => _PasswordScreenState();
@@ -42,7 +43,7 @@ class _PasswordScreenState extends ConsumerState<PasswordScreen> {
           .read(appProvider.notifier)
           .setPassword(widget.email, _password.text);
       TextInput.finishAutofillContext();
-      finishSignIn(router, messenger, paused);
+      finishSignIn(router, messenger, paused, openPaywall: widget.nextPlan);
     } catch (e) {
       if (mounted) showMessage(context, friendlyError(e));
     } finally {

@@ -10,6 +10,7 @@ import '../../features/goals/goals_screen.dart';
 import '../../features/home/home_shell.dart';
 import '../../features/onboarding/add_screen.dart';
 import '../../features/onboarding/setup_screen.dart';
+import '../../features/onboarding/start_screen.dart';
 import '../../features/onboarding/welcome_screen.dart';
 import '../../features/paywall/paywall_screen.dart';
 import '../../features/profile/profile_screen.dart';
@@ -22,13 +23,17 @@ import '../../state/app_controller.dart';
 /// No sign-in wall: a first launch starts by getting to know the person.
 final routerProvider = Provider<GoRouter>((ref) {
   final data = ref.read(appProvider);
-  final firstRun =
-      data.goals.isEmpty && !ref.read(appProvider.notifier).onboardingDone;
+  final onboardingDone = ref.read(appProvider.notifier).onboardingDone;
 
   final router = GoRouter(
-    initialLocation: firstRun ? '/welcome' : '/today',
+    initialLocation: onboardingDone
+        ? '/today'
+        : data.goals.isEmpty
+        ? '/welcome'
+        : '/start',
     routes: [
       GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
+      GoRoute(path: '/start', builder: (_, _) => const StartScreen()),
       GoRoute(path: '/add', builder: (_, _) => const AddScreen()),
       GoRoute(
         path: '/setup',
@@ -42,18 +47,27 @@ final routerProvider = Provider<GoRouter>((ref) {
             SetupScreen(requests: state.extra! as List<SetupRequest>),
       ),
       GoRoute(path: '/review', builder: (_, _) => const ReviewScreen()),
-      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(
+        path: '/login',
+        builder: (_, state) => LoginScreen(
+          nextPlan: state.uri.queryParameters['next'] == 'paywall',
+        ),
+      ),
       GoRoute(
         path: '/register',
         builder: (_, state) => RegisterScreen(
           email: state.extra as String? ?? '',
           reset: state.uri.queryParameters['reset'] == 'true',
+          nextPlan: state.uri.queryParameters['next'] == 'paywall',
         ),
       ),
       GoRoute(
         path: '/password',
         redirect: (_, state) => state.extra is String ? null : '/login',
-        builder: (_, state) => PasswordScreen(email: state.extra! as String),
+        builder: (_, state) => PasswordScreen(
+          email: state.extra! as String,
+          nextPlan: state.uri.queryParameters['next'] == 'paywall',
+        ),
       ),
       GoRoute(
         path: '/otp',
@@ -61,6 +75,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => OtpScreen(
           email: state.extra! as String,
           reset: state.uri.queryParameters['reset'] == 'true',
+          nextPlan: state.uri.queryParameters['next'] == 'paywall',
         ),
       ),
       GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),

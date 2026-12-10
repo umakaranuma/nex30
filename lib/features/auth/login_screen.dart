@@ -10,7 +10,9 @@ import '../../state/app_controller.dart';
 import 'auth_widgets.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.nextPlan = false});
+
+  final bool nextPlan;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -39,7 +41,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           .read(appProvider.notifier)
           .logIn(_email.text.trim().toLowerCase(), _password.text);
       TextInput.finishAutofillContext();
-      finishSignIn(router, messenger, paused);
+      finishSignIn(router, messenger, paused, openPaywall: widget.nextPlan);
     } catch (e) {
       if (mounted) showMessage(context, friendlyError(e));
     } finally {
@@ -48,7 +50,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _emailCode({required bool reset}) => context.push(
-    reset ? '/register?reset=true' : '/register',
+    reset
+        ? '/register?reset=true'
+        : widget.nextPlan
+        ? '/register?next=paywall'
+        : '/register',
     extra: _email.text.trim(),
   );
 
