@@ -84,6 +84,7 @@ const plan = GoalPlan(
 void main() {
   late FakeSupabase remote;
   late ProviderContainer container;
+  late MemoryStore store;
 
   AppController app() => container.read(appProvider.notifier);
   AppData data() => container.read(appProvider);
@@ -98,9 +99,10 @@ void main() {
 
   setUp(() {
     remote = FakeSupabase();
+    store = MemoryStore();
     container = ProviderContainer.test(
       overrides: [
-        ...overrides(MemoryStore(), TestClock(DateTime(2027, 1, 1, 9))),
+        ...overrides(store, TestClock(DateTime(2027, 1, 1, 9))),
         supabaseProvider.overrideWithValue(remote),
       ],
     );
@@ -154,6 +156,42 @@ void main() {
     expect(remote.password, 'secret123');
   });
 
+  test('verified email setup resumes after a restart', () async {
+    await app().verifyCode('a@b.co', '123456', nextPlan: true);
+    expect(app().pendingVerifiedEmail, 'a@b.co');
+    container.dispose();
+
+    container = ProviderContainer.test(
+      overrides: [
+        ...overrides(store, TestClock(DateTime(2027, 1, 1, 9))),
+        supabaseProvider.overrideWithValue(remote),
+      ],
+    );
+    expect(app().pendingVerifiedEmail, 'a@b.co');
+    expect(app().pendingNextPlan, isTrue);
+    expect(data().signedIn, isFalse);
+
+    await app().setPassword('a@b.co', 'secret123');
+    expect(data().signedIn, isTrue);
+    expect(app().pendingVerifiedEmail, isNull);
+  });
+
+  test(
+    'a code for a different email cannot set this account password',
+    () async {
+      await expectLater(
+        () => app().verifyCode('different@example.com', '123456'),
+        throwsA(isA<BackendError>()),
+      );
+      expect(app().pendingVerifiedEmail, isNull);
+      await expectLater(
+        () => app().setPassword('different@example.com', 'secret123'),
+        throwsA(isA<BackendError>()),
+      );
+      expect(remote.password, isNull);
+    },
+  );
+
   test('forgot password uses the reset email and its own code type', () async {
     await app().sendOtp('a@b.co', reset: true);
     await app().verifyCode('a@b.co', '123456', reset: true);
@@ -194,6 +232,25 @@ void main() {
     final sent = remote.pushed.where((o) => o.table == 'measurements').toList();
     expect(sent.map((o) => o.isDelete), [false, true]);
     expect(sent.last.row['id'], sent.first.row['id']);
+  });
+
+  test('a demo sign-in becomes a guest, so nothing is wiped', () async {
+    final store = MemoryStore();
+    final clock = TestClock(DateTime(2027, 1, 1, 9));
+    final demo = ProviderContainer.test(overrides: overrides(store, clock));
+    await demo.read(appProvider.notifier).logIn('a@b.co', 'secret123');
+    await demo.read(appProvider.notifier).createGoal(plan);
+
+    final real = ProviderContainer.test(
+      overrides: [
+        ...overrides(store, clock),
+        supabaseProvider.overrideWithValue(remote),
+      ],
+    );
+    expect(real.read(appProvider).isGuest, isTrue);
+    await real.read(appProvider.notifier).logIn('a@b.co', 'secret123');
+    expect(real.read(appProvider).goals, hasLength(1));
+    expect(remote.pushed.first.row['user_id'], 'u1');
   });
 
   test('AI asks for an account when there is a server', () async {

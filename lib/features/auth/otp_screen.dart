@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
+import '../../core/config/env.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../../state/app_controller.dart';
@@ -34,11 +36,12 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   Timer? _ticker;
   int _wait = _cooldown;
   bool _busy = false;
+  bool _sending = false;
 
   @override
   void initState() {
     super.initState();
-    _startCooldown();
+    if (!Env.isDemo) _startCooldown();
   }
 
   void _startCooldown() {
@@ -59,12 +62,21 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   Future<void> _verify() async {
-    if (_code.text.length != _length || _busy) return;
+    if (_busy || _sending) return;
+    if (_code.text.length != _length) {
+      showMessage(context, 'Enter the full 6-digit code.');
+      return;
+    }
     setState(() => _busy = true);
     try {
       await ref
           .read(appProvider.notifier)
-          .verifyCode(widget.email, _code.text, reset: widget.reset);
+          .verifyCode(
+            widget.email,
+            _code.text,
+            reset: widget.reset,
+            nextPlan: widget.nextPlan,
+          );
       // The code is used up, so this screen is replaced rather than stacked.
       if (mounted) {
         context.pushReplacement(
@@ -83,15 +95,28 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   Future<void> _resend() async {
+    if (_sending || _wait > 0) return;
+    setState(() => _sending = true);
     try {
       await ref
           .read(appProvider.notifier)
           .sendOtp(widget.email, reset: widget.reset);
       if (!mounted) return;
+      _code.clear();
+      _focus.requestFocus();
       _startCooldown();
-      showMessage(context, 'New code sent.');
+      showMessage(context, 'New code sent. Use the latest code.');
     } catch (e) {
-      if (mounted) showMessage(context, friendlyError(e));
+      if (mounted) {
+        if (e is AuthException &&
+            (e.code == 'over_email_send_rate_limit' ||
+                e.code == 'over_request_rate_limit')) {
+          _startCooldown();
+        }
+        showMessage(context, friendlyError(e));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
   }
 
@@ -109,7 +134,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               Text('Check your email', style: context.texts.headlineMedium),
               const SizedBox(height: Gap.s),
               Text(
-                widget.reset
+                Env.isDemo
+                    ? 'Demo mode: no email was sent. Enter any 6 digits to continue.'
+                    : widget.reset
                     ? 'If ${widget.email} has an account, we sent it a '
                           '6-digit code. Enter it here.'
                     : 'Enter the 6-digit code sent to ${widget.email}',
@@ -172,12 +199,17 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               const SizedBox(height: Gap.l),
               PrimaryButton(label: 'Verify', busy: _busy, onPressed: _verify),
               const SizedBox(height: Gap.s),
-              TextButton(
-                onPressed: _wait > 0 ? null : _resend,
-                child: Text(
-                  _wait > 0 ? 'Resend code in ${_wait}s' : 'Resend code',
+              if (!Env.isDemo)
+                TextButton(
+                  onPressed: _wait > 0 || _sending || _busy ? null : _resend,
+                  child: Text(
+                    _sending
+                        ? 'Sending…'
+                        : _wait > 0
+                        ? 'Resend code in ${_wait}s'
+                        : 'Resend code',
+                  ),
                 ),
-              ),
             ],
           ),
         ),

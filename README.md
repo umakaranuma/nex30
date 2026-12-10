@@ -11,7 +11,10 @@ Flutter, Supabase, Brevo email OTP, RevenueCat (Google Play Billing) and Gemini.
 ## How it works
 
 - **Onboarding** asks one skippable question per screen, then each chosen
-  resolution asks its own few questions. A final summary shows what starts now,
+  resolution asks its own few questions. Interests order the suggestions without
+  hiding other areas; search and free text let people add any resolution. For a
+  custom resolution, the person chooses its area, plan type, outcome and, for
+  routines or projects, a first action. A final summary shows what starts now,
   what is saved for later, and a Free or Pro choice before optional registration.
 - **Plans are chosen, not assigned:** a first step, optional actions with their
   own days or times, and a summary before anything starts. All editable
@@ -35,14 +38,18 @@ keeps its reminders off the lock screen. The AI functions refuse alcohol
 topics on the server too. To enable it after review:
 
 ```powershell
-flutter build appbundle --release --dart-define-from-file=env.json --dart-define=DRINKING_SUPPORT=true
+flutter build appbundle --release --dart-define=DRINKING_SUPPORT=true
 ```
 
-## Run it now (demo mode)
+## Run it
 
-No keys needed. Debug and profile builds keep everything on the device; any
-email and password sign you in (any 6 digits as the code), the AI is a stand-in, and purchases are
-simulated.
+The app reads `env.json` at startup, so with your keys in it a plain
+`flutter run` connects to your server. The file must exist for a build to
+succeed; copy it from `env.example.json`.
+
+Without keys, debug and profile builds keep everything on the device; any
+email and password sign you in (any 6 digits as the code), the AI is a stand-in,
+and purchases are simulated.
 
 ```powershell
 flutter run
@@ -78,8 +85,11 @@ Fill in `env.json` (gitignored). It takes **public** values only: the Supabase
 URL and anon/publishable key, and the RevenueCat public SDK keys.
 
 ```powershell
-flutter run --dart-define-from-file=env.json
+flutter run
 ```
+
+`env.json` is packaged inside the app, so never put a secret in it. A test
+checks this.
 
 ### 2. Supabase
 
@@ -163,7 +173,7 @@ keyPassword=...
 ```
 
 ```powershell
-flutter build appbundle --release --dart-define-from-file=env.json
+flutter build appbundle --release
 ```
 
 ### Play Store checklist

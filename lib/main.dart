@@ -10,12 +10,20 @@ import 'state/app_controller.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  await Env.load();
+
   // A release build without keys must fail loudly, not run in demo mode.
   if (!Env.hasSupabase && !Env.isDemo) {
     runApp(const _MissingConfig());
     return;
   }
   if (Env.hasSupabase) await SupabaseService.init();
+  if (Env.isDemo) {
+    debugPrint(
+      'DEMO MODE: env.json has no Supabase keys, so no emails are sent. '
+      'Fill it in and run again.',
+    );
+  }
   final store = await HiveStore.open();
 
   runApp(
@@ -37,7 +45,7 @@ class _MissingConfig extends StatelessWidget {
           padding: EdgeInsets.all(24),
           child: Text(
             'This build is missing its server configuration.\n'
-            'Build with --dart-define-from-file=env.json',
+            'Fill in env.json and build again.',
             textAlign: TextAlign.center,
           ),
         ),

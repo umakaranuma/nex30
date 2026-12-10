@@ -8,6 +8,7 @@ import '../../core/widgets/ui.dart';
 import '../../domain/catalog.dart';
 import '../../models/models.dart';
 import '../../state/app_controller.dart';
+import 'resolution_tile.dart';
 import 'setup_screen.dart';
 
 /// Add another resolution at any time of the year.
@@ -107,18 +108,6 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     );
   }
 
-  Widget _row(LifeArea area, String title, VoidCallback onTap) => Padding(
-    padding: const EdgeInsets.only(bottom: Gap.s),
-    child: AppCard(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Text(area.emoji, style: context.texts.titleLarge),
-          const SizedBox(width: Gap.card),
-          Expanded(child: Text(title, style: context.texts.titleSmall)),
-          const Icon(Icons.chevron_right),
-        ],
-      ),
-    ),
-  );
+  Widget _row(LifeArea area, String title, VoidCallback onTap) =>
+      ResolutionTile(area: area, title: title, onTap: onTap);
 }

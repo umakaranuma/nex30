@@ -180,6 +180,17 @@ class AppController extends Notifier<AppData> {
     _outbox = Outbox(_store);
 
     final data = _load();
+    // A verified OTP can survive an app restart while password setup is open.
+    // Any unrelated Supabase session is discarded before the next auth action.
+    if (!data.signedIn &&
+        _remote?.userId != null &&
+        pendingVerifiedEmail == null) {
+      unawaited(
+        _remote!.signOut().catchError((Object e) {
+          debugPrint('Could not clear an unfinished auth session: $e');
+        }),
+      );
+    }
     // Server-side sign-out (revoked session). Everything stays on the phone and
     // keeps queueing until the same account signs in again.
     final expiry = _remote?.signedOut.listen((_) {
@@ -206,8 +217,15 @@ class AppController extends Notifier<AppData> {
       ownerId = _uuid.v4();
       unawaited(_store.write('session', {'ownerId': ownerId}));
     }
-    final email = session?['email'] as String?;
+    var email = session?['email'] as String?;
     var signedIn = session?['signedIn'] as bool? ?? false;
+    // A demo sign-in never reached a server. Once there is one, that person is
+    // still a guest, so their first real sign-in keeps what they made.
+    final fromDemo =
+        _remote != null &&
+        email != null &&
+        ownerId == _uuid.v5(Namespace.url.value, email.toLowerCase());
+    if (fromDemo) email = null;
     if (signedIn && _remote != null && _remote!.userId != ownerId) {
       signedIn = false;
     }
@@ -233,7 +251,8 @@ class AppController extends Notifier<AppData> {
       ),
       overviewTime: settings['overview'] as String?,
       showStreaks: settings['streaks'] as bool? ?? false,
-      profile: profile != null
+      // A simulated purchase must not carry over either.
+      profile: profile != null && !fromDemo
           ? Profile.fromJson(Map<String, dynamic>.from(profile))
           : Profile(id: ownerId, email: email ?? ''),
       goals: rows('goals', Goal.fromJson),
@@ -287,8 +306,20 @@ class AppController extends Notifier<AppData> {
 
   // ---------------------------------------------------------------- session
 
-  Future<void> sendOtp(String email, {bool reset = false}) async =>
-      reset ? _remote?.sendResetCode(email) : _remote?.sendOtp(email);
+  Future<void> sendOtp(String email, {bool reset = false}) async {
+    _requireBackend();
+    if (!state.signedIn && _remote?.userId != null) {
+      await _remote!.signOut();
+    }
+    await _setting('verifiedEmail', null);
+    await _setting('verifiedNextPlan', null);
+    final address = email.trim().toLowerCase();
+    if (reset) {
+      await _remote?.sendResetCode(address);
+    } else {
+      await _remote?.sendOtp(address);
+    }
+  }
 
   /// Without a server, sign-in only exists in demo builds.
   void _requireBackend() {
@@ -302,16 +333,42 @@ class AppController extends Notifier<AppData> {
     String email,
     String code, {
     bool reset = false,
+    bool nextPlan = false,
   }) async {
     _requireBackend();
-    await _remote?.verifyOtp(email, code, reset: reset);
+    final address = email.trim().toLowerCase();
+    await _remote?.verifyOtp(address, code, reset: reset);
+    if (_remote != null &&
+        (_remote!.userId == null || _remote!.email?.toLowerCase() != address)) {
+      throw const BackendError(
+        'Could not confirm this email. Request a new code and try again.',
+      );
+    }
+    if (_remote != null) {
+      await _setting('verifiedEmail', address);
+      await _setting('verifiedNextPlan', nextPlan);
+    }
   }
+
+  String? get pendingVerifiedEmail {
+    final address = _settings['verifiedEmail'] as String?;
+    if (address == null || _remote?.userId == null) return null;
+    return _remote!.email?.toLowerCase() == address ? address : null;
+  }
+
+  bool get pendingNextPlan => _settings['verifiedNextPlan'] == true;
 
   /// Both return how many goals had to be paused to fit the free plan.
   Future<int> setPassword(String email, String password) async {
     _requireBackend();
+    if (_remote != null && pendingVerifiedEmail != email.trim().toLowerCase()) {
+      throw const BackendError('Verify your email before setting a password.');
+    }
     await _remote?.setPassword(password);
-    return _connect(email);
+    final paused = await _connect(email);
+    await _setting('verifiedEmail', null);
+    await _setting('verifiedNextPlan', null);
+    return paused;
   }
 
   Future<int> logIn(String email, String password) async {
@@ -323,6 +380,8 @@ class AppController extends Notifier<AppData> {
   /// A verified email with no password saved yet: drop that session.
   Future<void> abandonSignIn() async {
     if (state.signedIn) return;
+    await _setting('verifiedEmail', null);
+    await _setting('verifiedNextPlan', null);
     try {
       await _remote?.signOut();
     } catch (e) {

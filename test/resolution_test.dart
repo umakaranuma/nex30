@@ -69,6 +69,31 @@ void main() {
       expect(spending.measure, Measure.spending);
     });
 
+    test(
+      'an original resolution can define its own area, plan and first step',
+      () {
+        final resolution = customResolution('Create a community garden');
+        const answers = {
+          'mode': 'Finish something',
+          'area': 'Relationships',
+          'outcome': 'Open a garden with my neighbours',
+          'first_action': 'Ask three neighbours if they are interested',
+        };
+        final offer = resolution.offer(answers, const AboutMe(), monday);
+        final plan = resolutionPlan(resolution, offer, answers, [
+          for (final s in offer.suggested)
+            if (s.on) s.action,
+        ]);
+        expect(plan.kind, GoalKind.project);
+        expect(plan.area, LifeArea.relationships);
+        expect(plan.outcome, 'Open a garden with my neighbours');
+        expect(
+          plan.actions.first.title,
+          'Ask three neighbours if they are interested',
+        );
+      },
+    );
+
     test('someone taking on too much is given less', () {
       const busy = AboutMe(difficulties: ['Taking on too much']);
       int ticked(AboutMe me) => screenTime

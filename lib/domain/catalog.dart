@@ -1381,7 +1381,6 @@ final drinking = Resolution(
 /// Something the person typed.
 Resolution customResolution(String text, [LifeArea? area]) {
   final title = goalTitle(text);
-  final kind = guessKind(text);
   return Resolution(
     id: '',
     area: area ?? LifeArea.other,
@@ -1393,22 +1392,39 @@ Resolution customResolution(String text, [LifeArea? area]) {
         kind: Ask.text,
         hint: 'In your own words',
       ),
-      if (kind == GoalKind.target) ...const [
-        Question(
-          'amount',
-          'What total would you like to reach?',
-          kind: Ask.number,
-        ),
-        Question(
-          'unit',
-          'Measured in',
-          kind: Ask.text,
-          hint: 'books, km, LKR…',
-        ),
-      ],
-      if (kind != GoalKind.project) _daysQuestion,
+      const Question(
+        'first_action',
+        'What is one small action you could take?',
+        kind: Ask.text,
+        hint: 'Something you can actually do this week',
+      ),
+      Question(
+        'mode',
+        'How should we plan this?',
+        options: [for (final kind in GoalKind.values) kind.label],
+      ),
+      Question(
+        'area',
+        'Which part of life does this fit?',
+        options: [for (final value in LifeArea.values) value.label],
+      ),
+      const Question(
+        'amount',
+        'What total would you like to reach?',
+        kind: Ask.number,
+      ),
+      const Question(
+        'unit',
+        'Measured in',
+        kind: Ask.text,
+        hint: 'books, km, LKR…',
+      ),
+      _daysQuestion,
     ],
     offer: (a, me, today) {
+      final kind =
+          GoalKind.values.where((k) => k.label == a['mode']).firstOrNull ??
+          guessKind(text);
       final amount = _number(a['amount']);
       final actual = kind == GoalKind.target && (amount == null || amount <= 0)
           ? GoalKind.routine
@@ -1427,8 +1443,12 @@ Resolution customResolution(String text, [LifeArea? area]) {
         ),
       );
       final wanted = (a['outcome'] ?? '').trim();
+      final firstAction = (a['first_action'] ?? '').trim();
       return PlanOffer(
         outcome: wanted.isEmpty ? '$title.' : wanted,
+        notice: kind == GoalKind.target && actual != GoalKind.target
+            ? 'Add a target amount to track a total. For now, this starts as a routine.'
+            : null,
         kind: plan.kind,
         measure: plan.kind == GoalKind.target
             ? Measure.savings
@@ -1437,7 +1457,18 @@ Resolution customResolution(String text, [LifeArea? area]) {
             : Measure.reflection,
         targetAmount: plan.targetAmount,
         unit: plan.unit,
-        suggested: [for (final d in plan.actions) Suggested(d, on: true)],
+        suggested: [
+          for (var i = 0; i < plan.actions.length; i++)
+            Suggested(
+              i == 0 && firstAction.isNotEmpty && actual != GoalKind.target
+                  ? plan.actions[i].copyWith(
+                      title: firstAction,
+                      smallTitle: 'Start with two minutes',
+                    )
+                  : plan.actions[i],
+              on: true,
+            ),
+        ],
       );
     },
   );
@@ -1482,7 +1513,12 @@ GoalPlan resolutionPlan(
 ) => GoalPlan(
   title: offer.title ?? resolution.title,
   kind: offer.kind,
-  area: resolution.area,
+  area: resolution.id.isEmpty
+      ? LifeArea.values
+                .where((area) => area.label == answers['area'])
+                .firstOrNull ??
+            resolution.area
+      : resolution.area,
   actions: actions,
   deadline: offer.deadline,
   targetAmount: offer.targetAmount,

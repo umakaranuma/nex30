@@ -24,9 +24,15 @@ import '../../state/app_controller.dart';
 final routerProvider = Provider<GoRouter>((ref) {
   final data = ref.read(appProvider);
   final onboardingDone = ref.read(appProvider.notifier).onboardingDone;
+  final pendingEmail = ref.read(appProvider.notifier).pendingVerifiedEmail;
+  final pendingNextPlan = ref.read(appProvider.notifier).pendingNextPlan;
 
   final router = GoRouter(
-    initialLocation: onboardingDone
+    initialLocation: pendingEmail != null
+        ? pendingNextPlan
+              ? '/password?next=paywall'
+              : '/password'
+        : onboardingDone
         ? '/today'
         : data.goals.isEmpty
         ? '/welcome'
@@ -63,9 +69,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/password',
-        redirect: (_, state) => state.extra is String ? null : '/login',
+        redirect: (_, state) =>
+            state.extra is String ||
+                ref.read(appProvider.notifier).pendingVerifiedEmail != null
+            ? null
+            : '/login',
         builder: (_, state) => PasswordScreen(
-          email: state.extra! as String,
+          email:
+              state.extra as String? ??
+              ref.read(appProvider.notifier).pendingVerifiedEmail!,
           nextPlan: state.uri.queryParameters['next'] == 'paywall',
         ),
       ),

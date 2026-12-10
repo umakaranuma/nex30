@@ -184,24 +184,33 @@ class _StartScreenState extends ConsumerState<StartScreen> {
     button: true,
     child: AppCard(
       borderColor: selected ? context.colors.accent : null,
+      padding: const EdgeInsets.symmetric(
+        horizontal: Gap.m,
+        vertical: Gap.card,
+      ),
       onTap: onTap,
-      child: Row(
-        children: [
-          Icon(
-            selected ? Icons.radio_button_checked : Icons.radio_button_off,
-            color: selected ? context.colors.accent : context.colors.textMuted,
-          ),
-          const SizedBox(width: Gap.card),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: context.texts.titleSmall),
-                Text(detail, style: context.texts.bodySmall),
-              ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 72),
+        child: Row(
+          children: [
+            Icon(
+              selected ? Icons.radio_button_checked : Icons.radio_button_off,
+              color: selected
+                  ? context.colors.accent
+                  : context.colors.textMuted,
             ),
-          ),
-        ],
+            const SizedBox(width: Gap.card),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: context.texts.titleSmall),
+                  Text(detail, style: context.texts.bodySmall),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );

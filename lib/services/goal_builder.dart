@@ -122,16 +122,14 @@ GoalPlan buildPlan(GoalAnswers a) {
   ];
 
   final title = goalTitle(a.goal);
-  final small = math.max(2, (a.minutes / 5).round());
   final actions = switch (a.kind) {
     GoalKind.routine => fit(
       match?.actions ??
           [
-            ActionDraft.timed(
-              'Work on: $title',
-              a.minutes,
-              smallTitle: 'Just get started',
-              smallMinutes: small,
+            ActionDraft(
+              title: 'One small step: $title',
+              minutes: a.minutes,
+              smallTitle: 'Do a tiny version of this step',
             ),
           ],
     ),

@@ -249,7 +249,7 @@ void main() {
         find.byKey(const Key('email-field')).last,
         'me@example.com',
       );
-      await tap(find.text('Send my code'));
+      await tap(find.text('Continue in demo'));
       await tester.enterText(find.byKey(const Key('otp-field')), '123456');
       await tester.pumpAndSettle();
       expect(container.read(appProvider).signedIn, isFalse);

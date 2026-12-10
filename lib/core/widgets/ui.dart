@@ -197,6 +197,10 @@ String friendlyError(Object e) {
     final known = switch (e.code) {
       'invalid_credentials' => 'Wrong email or password.',
       'otp_expired' => 'That code is wrong or has expired.',
+      'otp_verification_failed' || 'invalid_token' || 'token_expired' =>
+        'That code is wrong or has expired. Request a new code if needed.',
+      'email_provider_disabled' => 'Email sign-in is unavailable right now.',
+      'captcha_failed' => 'Email verification could not start. Try again.',
       'weak_password' => 'Choose a stronger password.',
       'email_not_confirmed' => 'Confirm your email first: tap Forgot password.',
       'signup_disabled' => 'New accounts are turned off right now.',

@@ -51,7 +51,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _emailCode({required bool reset}) => context.push(
     reset
-        ? '/register?reset=true'
+        ? widget.nextPlan
+              ? '/register?reset=true&next=paywall'
+              : '/register?reset=true'
         : widget.nextPlan
         ? '/register?next=paywall'
         : '/register',

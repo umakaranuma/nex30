@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/env.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../../state/app_controller.dart';
@@ -44,7 +45,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       if (mounted) {
         context.push(
           widget.reset
-              ? '/otp?reset=true'
+              ? widget.nextPlan
+                    ? '/otp?reset=true&next=paywall'
+                    : '/otp?reset=true'
               : widget.nextPlan
               ? '/otp?next=paywall'
               : '/otp',
@@ -61,16 +64,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   Widget build(BuildContext context) => AuthScaffold(
     title: widget.reset ? 'Reset your password' : 'Create your account',
-    message:
-        'We email you a 6-digit code to confirm the address is yours. '
-        'Then you choose a ${widget.reset ? 'new password' : 'password'}.',
+    message: Env.isDemo
+        ? 'Demo mode: no email will be sent. Enter any 6 digits on the next '
+              'screen. Add your Supabase keys to env.json to send real codes.'
+        : 'We will email you a 6-digit code to confirm the address is yours. '
+              'Then you choose a ${widget.reset ? 'new password' : 'password'}.',
     children: [
       Form(
         key: _form,
         child: EmailField(controller: _email, onSubmitted: _send),
       ),
       const SizedBox(height: Gap.m),
-      PrimaryButton(label: 'Send my code', busy: _busy, onPressed: _send),
+      PrimaryButton(
+        label: Env.isDemo ? 'Continue in demo' : 'Send my code',
+        busy: _busy,
+        onPressed: _send,
+      ),
     ],
   );
 }

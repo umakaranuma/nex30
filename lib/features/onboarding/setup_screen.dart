@@ -82,8 +82,17 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   @override
   void initState() {
     super.initState();
+    _seedCustomAnswers();
     // Nothing to ask: go straight to the plan.
     if (_resolution.questions.isEmpty) _buildPlan();
+  }
+
+  void _seedCustomAnswers() {
+    if (_resolution.id.isNotEmpty) return;
+    _answers['mode'] = {guessKind(_resolution.title).label};
+    if (_resolution.area != LifeArea.other) {
+      _answers['area'] = {_resolution.area.label};
+    }
   }
 
   @override
@@ -97,8 +106,24 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   TextEditingController _field(String id) =>
       _fields.putIfAbsent(id, TextEditingController.new);
 
+  GoalKind get _customKind =>
+      GoalKind.values
+          .where((kind) => kind.label == _answers['mode']?.firstOrNull)
+          .firstOrNull ??
+      guessKind(_resolution.title);
+
+  bool _showQuestion(Question q) {
+    if (_resolution.id.isNotEmpty) return true;
+    if (q.id == 'amount' || q.id == 'unit') {
+      return _customKind == GoalKind.target;
+    }
+    if (q.id == 'first_action') return _customKind != GoalKind.target;
+    if (q.id == 'days') return _customKind != GoalKind.project;
+    return true;
+  }
+
   Answers get _replies => {
-    for (final q in _resolution.questions)
+    for (final q in _resolution.questions.where(_showQuestion))
       if (q.kind == Ask.text || q.kind == Ask.number) ...{
         if (_field(q.id).text.trim().isNotEmpty) q.id: _field(q.id).text.trim(),
       } else if (_answers[q.id]?.isNotEmpty ?? false)
@@ -150,6 +175,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     setState(() {
       _index++;
       _planning = false;
+      _seedCustomAnswers();
       if (_resolution.questions.isEmpty) _buildPlan();
     });
   }
@@ -407,37 +433,38 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       'Answer what you like. All of it is optional.',
       style: context.texts.bodySmall,
     ),
-    for (final q in _resolution.questions) ...[
-      SectionTitle(q.text),
-      switch (q.kind) {
-        Ask.text || Ask.number => TextField(
-          key: ValueKey('q-${q.id}'),
-          controller: _field(q.id),
-          keyboardType: q.kind == Ask.number
-              ? const TextInputType.numberWithOptions(decimal: true)
-              : TextInputType.text,
-          textCapitalization: TextCapitalization.sentences,
-          maxLength: 100,
-          decoration: InputDecoration(hintText: q.hint, counterText: ''),
-        ),
-        Ask.one || Ask.many => Wrap(
-          spacing: Gap.s,
-          runSpacing: Gap.xs,
-          children: [
-            for (final o in q.options)
-              FilterChip(
-                label: Text(o),
-                selected: _answers[q.id]?.contains(o) ?? false,
-                onSelected: (on) => setState(() {
-                  final set = _answers.putIfAbsent(q.id, () => {});
-                  if (q.kind == Ask.one) set.clear();
-                  on ? set.add(o) : set.remove(o);
-                }),
-              ),
-          ],
-        ),
-      },
-    ],
+    for (final q in _resolution.questions)
+      if (_showQuestion(q)) ...[
+        SectionTitle(q.text),
+        switch (q.kind) {
+          Ask.text || Ask.number => TextField(
+            key: ValueKey('q-${q.id}'),
+            controller: _field(q.id),
+            keyboardType: q.kind == Ask.number
+                ? const TextInputType.numberWithOptions(decimal: true)
+                : TextInputType.text,
+            textCapitalization: TextCapitalization.sentences,
+            maxLength: 100,
+            decoration: InputDecoration(hintText: q.hint, counterText: ''),
+          ),
+          Ask.one || Ask.many => Wrap(
+            spacing: Gap.s,
+            runSpacing: Gap.xs,
+            children: [
+              for (final o in q.options)
+                FilterChip(
+                  label: Text(o),
+                  selected: _answers[q.id]?.contains(o) ?? false,
+                  onSelected: (on) => setState(() {
+                    final set = _answers.putIfAbsent(q.id, () => {});
+                    if (q.kind == Ask.one) set.clear();
+                    on ? set.add(o) : set.remove(o);
+                  }),
+                ),
+            ],
+          ),
+        },
+      ],
   ];
 
   List<Widget> _plan() {

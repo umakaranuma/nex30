@@ -8,7 +8,9 @@ import '../../core/widgets/labels.dart';
 import '../../core/widgets/ui.dart';
 import '../../domain/catalog.dart';
 import '../../models/models.dart';
+import '../../services/goal_builder.dart';
 import '../../state/app_controller.dart';
+import 'resolution_tile.dart';
 import 'setup_screen.dart';
 
 const _difficulties = [
@@ -47,6 +49,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   final _first = <Resolution>{};
   final _own = TextEditingController();
   final _otherObstacle = TextEditingController();
+  bool _showAll = false;
   int _step = 0;
   bool _busy = false;
 
@@ -67,15 +70,13 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     );
   }
 
-  /// Resolutions for the chosen areas, or all of them when none was chosen.
-  List<Resolution> get _suggestions {
+  /// Interests affect ordering, but never prevent someone finding another goal.
+  List<Resolution> get _available {
     final all = catalog(includeDrinking: Env.drinkingSupport);
-    // Coming back later, do not offer what they already have.
     final have = {for (final g in ref.read(appProvider).goals) g.resolution};
     return [
       for (final r in all)
-        if ((_areas.isEmpty || _areas.contains(r.area)) && !have.contains(r.id))
-          r,
+        if (!have.contains(r.id)) r,
     ];
   }
 
@@ -89,6 +90,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   void _addOwn() {
     final text = _own.text.trim();
     if (text.length < 3) return;
+    final title = goalTitle(text);
+    if (_picked.any((r) => r.title.toLowerCase() == title.toLowerCase())) {
+      showMessage(context, 'This resolution is already on your list.');
+      return;
+    }
     if (mentionsAlcohol(text)) {
       if (!Env.drinkingSupport) {
         showDialog<void>(
@@ -103,18 +109,23 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             ],
           ),
         );
+        return;
       } else if (!_picked.contains(drinking)) {
         setState(() => _picked.add(drinking));
       }
     } else {
-      setState(() => _picked.add(customResolution(text, _areas.firstOrNull)));
+      setState(() => _picked.add(customResolution(text)));
     }
     _own.clear();
+    setState(() {});
   }
 
   void _next() {
     FocusScope.of(context).unfocus();
-    if (_step == 1) _addOwn();
+    if (_step == 1 && _picked.isEmpty && _own.text.trim().length >= 3) {
+      _addOwn();
+      if (_picked.isEmpty) return;
+    }
     // With nothing chosen there is nothing to put in order.
     if (_step == _steps - 1 || (_step == _steps - 2 && _picked.isEmpty)) {
       _finish();
@@ -176,8 +187,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     final (title, hint) = switch (_step) {
       0 => ('What would you like to improve this year?', 'Choose any.'),
       1 => (
-        'What changes would make this year feel successful?',
-        'Pick some, or write your own.',
+        'What would you like to work towards?',
+        'Search ideas or add any resolution in your own words.',
       ),
       2 => (
         'What usually makes it difficult to stay consistent?',
@@ -288,33 +299,43 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       ),
     ],
     1 => [
-      for (final r in _suggestions)
-        _choice(
-          r,
-          _picked.contains(r),
-          () => setState(
-            () => _picked.contains(r) ? _picked.remove(r) : _picked.add(r),
+      TextField(
+        key: const Key('resolution-search'),
+        controller: _own,
+        maxLength: 60,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(
+          labelText: 'Search or write your own resolution',
+          hintText: 'What do you want to change?',
+          prefixIcon: const Icon(Icons.search),
+          counterText: '',
+          suffixIcon: _own.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    _own.clear();
+                    setState(() {});
+                  },
+                ),
+        ),
+        onChanged: (_) => setState(() {}),
+        onSubmitted: (_) => _addOwn(),
+      ),
+      if (_own.text.trim().length >= 3)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _addOwn,
+            icon: const Icon(Icons.add_circle_outline),
+            label: const Text('Use this as my resolution'),
           ),
         ),
       for (final r in _picked)
         if (r.id.isEmpty)
           _choice(r, true, () => setState(() => _picked.remove(r))),
-      const SizedBox(height: Gap.s),
-      TextField(
-        controller: _own,
-        maxLength: 60,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(
-          hintText: 'Something of your own',
-          counterText: '',
-          suffixIcon: IconButton(
-            tooltip: 'Add my own',
-            icon: const Icon(Icons.add),
-            onPressed: _addOwn,
-          ),
-        ),
-        onSubmitted: (_) => _addOwn(),
-      ),
+      ..._resolutionChoices(),
     ],
     2 => [
       _chips<String>(_difficulties, _obstacles, (d) => d),
@@ -379,28 +400,82 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         ],
       );
 
-  Widget _choice(Resolution r, bool selected, VoidCallback onTap) => Padding(
-    padding: const EdgeInsets.only(bottom: Gap.s),
-    child: Semantics(
-      selected: selected,
-      child: AppCard(
-        borderColor: selected ? context.colors.accent : null,
-        onTap: onTap,
-        child: Row(
-          children: [
-            Text(r.area.emoji, style: context.texts.titleLarge),
-            const SizedBox(width: Gap.card),
-            Expanded(child: Text(r.title, style: context.texts.titleSmall)),
-            Icon(
-              selected ? Icons.check_circle : Icons.circle_outlined,
-              color: selected
-                  ? context.colors.accent
-                  : context.colors.textMuted,
-              semanticLabel: selected ? 'Selected' : 'Not selected',
-            ),
-          ],
+  List<Widget> _resolutionChoices() {
+    final query = _own.text.trim().toLowerCase();
+    final all = _available;
+    final words = RegExp(r'[a-z0-9]+')
+        .allMatches(query)
+        .map((match) => match.group(0)!)
+        .where(
+          (word) =>
+              word.length >= 3 &&
+              !const {
+                'want',
+                'need',
+                'like',
+                'this',
+                'that',
+                'make',
+                'some',
+                'more',
+                'year',
+                'with',
+                'into',
+              }.contains(word),
+        )
+        .toList();
+    final matching = query.isEmpty
+        ? all
+        : all.where((r) {
+            final text = '${r.title} ${r.area.label}'.toLowerCase();
+            return words.any(text.contains);
+          }).toList();
+    final recommended = [
+      for (final r in matching)
+        if (_areas.isEmpty || _areas.contains(r.area)) r,
+    ];
+    final more = [
+      for (final r in matching)
+        if (_areas.isNotEmpty && !_areas.contains(r.area)) r,
+    ];
+    final shown = query.isNotEmpty || _showAll
+        ? recommended
+        : recommended.take(_areas.isEmpty ? 6 : recommended.length).toList();
+    return [
+      if (query.isNotEmpty)
+        SectionTitle(matching.isEmpty ? 'No matching ideas' : 'Matching ideas')
+      else
+        SectionTitle(_areas.isEmpty ? 'Explore ideas' : 'Suggested for you'),
+      for (final r in shown) _toggleChoice(r),
+      if (query.isNotEmpty)
+        for (final r in more) _toggleChoice(r),
+      if (query.isEmpty &&
+          !_showAll &&
+          (more.isNotEmpty || shown.length < recommended.length))
+        TextButton.icon(
+          onPressed: () => setState(() => _showAll = true),
+          icon: const Icon(Icons.expand_more),
+          label: const Text('Explore all resolutions'),
         ),
-      ),
+      if (query.isEmpty && _showAll)
+        for (final r in more) _toggleChoice(r),
+    ];
+  }
+
+  Widget _toggleChoice(Resolution r) => _choice(
+    r,
+    _picked.contains(r),
+    () => setState(
+      () => _picked.contains(r) ? _picked.remove(r) : _picked.add(r),
     ),
   );
+
+  Widget _choice(Resolution r, bool selected, VoidCallback onTap) =>
+      ResolutionTile(
+        area: r.area,
+        title: r.title,
+        selected: selected,
+        showSelection: true,
+        onTap: onTap,
+      );
 }

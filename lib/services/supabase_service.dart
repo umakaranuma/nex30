@@ -40,7 +40,10 @@ class BackendError implements Exception {
 
 /// Everything that talks to Supabase.
 class SupabaseService {
-  SupabaseClient get _db => Supabase.instance.client;
+  SupabaseService({this.client});
+
+  final SupabaseClient? client;
+  SupabaseClient get _db => client ?? Supabase.instance.client;
 
   static Future<void> init() => Supabase.initialize(
     url: Env.supabaseUrl,
@@ -50,18 +53,30 @@ class SupabaseService {
   String? get userId => _db.auth.currentUser?.id;
   String? get email => _db.auth.currentUser?.email;
 
-  Future<void> sendOtp(String email) => _db.auth.signInWithOtp(email: email);
+  Future<void> sendOtp(String email) =>
+      _db.auth.signInWithOtp(email: email, shouldCreateUser: true);
 
   /// Sends the "Reset Password" email. Says nothing if there is no account.
   Future<void> sendResetCode(String email) =>
       _db.auth.resetPasswordForEmail(email);
 
-  Future<void> verifyOtp(String email, String code, {bool reset = false}) =>
-      _db.auth.verifyOTP(
-        type: reset ? OtpType.recovery : OtpType.email,
-        email: email,
-        token: code,
+  Future<void> verifyOtp(
+    String email,
+    String code, {
+    bool reset = false,
+  }) async {
+    final result = await _db.auth.verifyOTP(
+      type: reset ? OtpType.recovery : OtpType.email,
+      email: email,
+      token: code,
+    );
+    if (result.session == null ||
+        result.user?.email?.toLowerCase() != email.toLowerCase()) {
+      throw const BackendError(
+        'Could not confirm this email. Request a new code and try again.',
       );
+    }
+  }
 
   Future<void> signInWithPassword(String email, String password) =>
       _db.auth.signInWithPassword(email: email, password: password);
