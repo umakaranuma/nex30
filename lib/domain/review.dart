@@ -152,9 +152,9 @@ String? planPattern(Planner p, Goal g) {
       'Would ${plural(s.perWeek, 'session')} a week fit better?';
 }
 
-/// Two sentences on where things stand and one thing to try. Built from the
+/// A line or two on where things stand and one thing to try. Built from the
 /// records, so it never claims more than they show.
-String routeVerdict(
+List<String> routeVerdict(
   Planner p,
   Map<String, Measurement> measurements,
   Map<String, int> blocked,
@@ -167,8 +167,10 @@ String routeVerdict(
     if (pace != null) paced.add((g, pace));
   }
   if (paced.isEmpty) {
-    return 'Your route starts with the first day you log. One small step today '
-        'is enough.';
+    return const [
+      'Your route starts with the first day you log. One small step today is '
+          'enough.',
+    ];
   }
   paced.sort((a, b) => b.$2.compareTo(a.$2));
   final best = paced.first, worst = paced.last;
@@ -189,10 +191,13 @@ String routeVerdict(
       };
 
   if (best.$2 == worst.$2) {
-    return 'You have met ${best.$2}% of your due days. $tip';
+    return ['You have met ${best.$2}% of your due days.', tip];
   }
-  return 'You are strongest on "${best.$1.title}" (${best.$2}% of due days). '
-      '"${worst.$1.title}" needs the most care (${worst.$2}%). $tip';
+  return [
+    'Strongest: "${best.$1.title}", ${best.$2}% of due days.',
+    'Needs care: "${worst.$1.title}", ${worst.$2}%.',
+    tip,
+  ];
 }
 
 /// One action and the change proposed for it, if any.

@@ -114,7 +114,7 @@ class HeatmapLegend extends StatelessWidget {
               ),
             ),
             const SizedBox(width: Gap.xs),
-            Text(label, style: context.texts.bodySmall),
+            Flexible(child: Text(label, style: context.texts.bodySmall)),
           ],
         ),
     ],

@@ -35,15 +35,10 @@ class ResolutionTile extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 52),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: context.colors.accent.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(area.emoji, style: context.texts.titleMedium),
+              IconTile(
+                areaIcon(area),
+                color: areaColor(context.colors, area),
+                size: 40,
               ),
               const SizedBox(width: Gap.card),
               Expanded(

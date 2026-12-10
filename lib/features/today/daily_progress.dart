@@ -51,105 +51,90 @@ class DailyProgress extends ConsumerWidget {
         : c.primary;
 
     final ring = SizedBox.square(
-      dimension: 132,
+      dimension: 96,
       child: CustomPaint(
         painter: _Ring((percent ?? 0) / 100, c.primary, c.accent, c.border),
         child: Padding(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(20),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Column(
-              children: [
-                Text(
-                  percent == null ? 'Rest' : '$percent%',
-                  style: context.texts.headlineMedium,
-                ),
-                Text(
-                  percent == null ? 'day' : 'Complete',
-                  style: context.texts.bodySmall,
-                ),
-                Text(
-                  'Day ${sprint.day} of $sprintLength',
-                  style: context.texts.bodySmall,
-                ),
-              ],
+            child: Text(
+              percent == null ? 'Rest' : '$percent%',
+              style: context.texts.titleLarge,
             ),
           ),
         ),
       ),
     );
 
-    Widget facts(CrossAxisAlignment align) => Column(
-      crossAxisAlignment: align,
+    final summary = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Pill(
-          budget == null
-              ? '$minutes mins · $status'
-              : '$minutes / $budget mins · $status',
-          color: tone,
+        Text(
+          'Day ${sprint.day} of $sprintLength',
+          style: context.texts.bodySmall,
         ),
-        const SizedBox(height: Gap.card),
-        if (data.showStreaks)
-          Text('$streak-Day Streak 🔥', style: context.texts.titleMedium),
         Text(
           planned.isEmpty
-              ? 'Nothing planned today. Rest counts too.'
+              ? 'Nothing planned today'
               : left == 0
-              ? 'That is today covered.'
-              : 'Keep going, ${plural(left, 'action')} left today.',
-          style: context.texts.bodySmall,
+              ? 'All done today'
+              : '${plural(left, 'step')} left today',
+          style: context.texts.titleLarge,
         ),
         if (small > 0)
           Text(
             '$done done · ${plural(small, 'small step')}',
             style: context.texts.bodySmall,
           ),
+        const SizedBox(height: Gap.s),
+        Pill(status, color: tone),
       ],
     );
 
     return AppCard(
       padding: const EdgeInsets.all(Gap.m),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Daily Progress', style: context.texts.titleMedium),
-          const SizedBox(height: Gap.card),
-          LayoutBuilder(
-            builder: (context, box) {
-              final beside =
-                  box.maxWidth >= 300 &&
-                  MediaQuery.textScalerOf(context).scale(10) <= 12;
-              // Shrinks rather than overflows next to the ring; centred
-              // under it on narrow screens.
-              final scaled = FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: beside ? Alignment.centerLeft : Alignment.center,
-                child: SizedBox(
-                  width: beside ? 190 : box.maxWidth,
-                  child: facts(
-                    beside
-                        ? CrossAxisAlignment.start
-                        : CrossAxisAlignment.center,
-                  ),
+          // Large text puts the words under the ring.
+          MediaQuery.textScalerOf(context).scale(10) <= 12
+              ? Row(
+                  children: [
+                    ring,
+                    const SizedBox(width: Gap.m),
+                    Expanded(child: summary),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ring,
+                    const SizedBox(height: Gap.card),
+                    summary,
+                  ],
                 ),
-              );
-              return beside
-                  ? Row(
-                      children: [
-                        ring,
-                        const SizedBox(width: Gap.m),
-                        Expanded(child: scaled),
-                      ],
-                    )
-                  : Column(
-                      children: [
-                        Center(child: ring),
-                        const SizedBox(height: Gap.card),
-                        scaled,
-                      ],
-                    );
-            },
-          ),
+          const Divider(height: Gap.xl),
+          StatRow([
+            if (data.showStreaks)
+              Stat(
+                '$streak',
+                'day streak',
+                icon: Icons.local_fire_department,
+                color: c.warning,
+              ),
+            Stat(
+              budget == null ? '$minutes' : '$minutes/$budget',
+              'minutes today',
+              icon: Icons.schedule,
+              color: over ? c.warning : c.accent,
+            ),
+            Stat(
+              '${done + small}/${planned.length}',
+              'steps done',
+              icon: Icons.check_circle_outline,
+            ),
+          ]),
         ],
       ),
     );

@@ -1,12 +1,9 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/labels.dart';
 import '../../core/widgets/pickers.dart';
+import '../../core/widgets/share.dart';
 import '../../core/widgets/ui.dart';
 import '../../domain/sprint.dart';
 import 'heatmap.dart';
@@ -35,26 +32,8 @@ Future<void> showScorecard(
           ),
         ),
         const SizedBox(height: Gap.m),
-        PrimaryButton(label: 'Share image', onPressed: () => _share(card)),
+        PrimaryButton(label: 'Share image', onPressed: () => shareImage(card, 'nex30-scorecard.png')),
       ],
-    ),
-  );
-}
-
-Future<void> _share(GlobalKey card) async {
-  final boundary =
-      card.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-  if (boundary == null) return;
-  final image = await boundary.toImage(pixelRatio: 3);
-  final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-  image.dispose();
-  if (bytes == null) return;
-  await SharePlus.instance.share(
-    ShareParams(
-      files: [
-        XFile.fromData(bytes.buffer.asUint8List(), mimeType: 'image/png'),
-      ],
-      fileNameOverrides: ['nex30-scorecard.png'],
     ),
   );
 }

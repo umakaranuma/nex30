@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/labels.dart';
 import '../../core/widgets/pickers.dart';
 import '../../core/widgets/ui.dart';
+import '../../services/vision_photos.dart';
 import '../../state/app_controller.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -19,12 +20,22 @@ class ProfileScreen extends ConsumerWidget {
     await actions.sync();
     if (!context.mounted) return;
     final unsynced = actions.pendingChanges;
+    final photos = ref
+        .read(appProvider)
+        .visionCards
+        .any((g) => g.visionImage!.startsWith(photoPrefix));
     final yes = await confirm(
       context,
       title: 'Sign out?',
-      message: unsynced > 0
-          ? '$unsynced changes have not synced and will be lost.'
-          : 'Your resolutions are removed from this phone and stay in your account.',
+      message: [
+        unsynced > 0
+            ? '$unsynced changes have not synced and will be lost.'
+            : 'Your resolutions are removed from this phone and stay in your '
+                  'account.',
+        if (photos)
+          'Your Vision Board photos are only on this phone, so they will be '
+              'deleted.',
+      ].join(' '),
       action: 'Sign out',
     );
     if (!yes) return;
@@ -106,17 +117,36 @@ class ProfileScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  data.email ?? 'Saved on this phone only',
-                  style: context.texts.titleSmall,
-                ),
-                Text(
-                  data.signedIn
-                      ? 'Backed up to your account.'
-                      : data.isGuest
-                      ? 'Sign in to back up and sync your resolutions.'
-                      : 'Signed out. Sign in again to keep syncing.',
-                  style: context.texts.bodySmall,
+                Row(
+                  children: [
+                    IconTile(
+                      data.signedIn
+                          ? Icons.cloud_done_outlined
+                          : Icons.phone_android,
+                      color: data.signedIn ? c.primary : c.accent,
+                    ),
+                    const SizedBox(width: Gap.card),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            data.email ?? 'Saved on this phone only',
+                            style: context.texts.titleSmall,
+                          ),
+                          Text(
+                            data.signedIn
+                                ? 'Backed up to your account.'
+                                : data.isGuest
+                                ? 'Sign in to back up and sync your '
+                                      'resolutions.'
+                                : 'Signed out. Sign in again to keep syncing.',
+                            style: context.texts.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
                 if (!data.signedIn) ...[
                   const SizedBox(height: Gap.card),
@@ -128,7 +158,7 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: Gap.card),
+          const SectionTitle('About you'),
           AppCard(
             padding: EdgeInsets.zero,
             child: ListTile(
@@ -139,10 +169,8 @@ class ProfileScreen extends ConsumerWidget {
               onTap: () => context.push('/welcome'),
             ),
           ),
-          const SizedBox(height: Gap.card),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
+          const SectionTitle('Plan'),
+          GroupCard(
               children: [
                 ListTile(
                   leading: const Icon(Icons.workspace_premium_outlined),
@@ -176,12 +204,9 @@ class ProfileScreen extends ConsumerWidget {
                     },
                   ),
               ],
-            ),
           ),
-          const SizedBox(height: Gap.card),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
+          const SectionTitle('Preferences'),
+          GroupCard(
               children: [
                 SwitchListTile(
                   secondary: const Icon(Icons.notifications_outlined),
@@ -197,12 +222,11 @@ class ProfileScreen extends ConsumerWidget {
                 SwitchListTile(
                   secondary: const Icon(Icons.local_fire_department_outlined),
                   title: const Text('Show streaks'),
-                  subtitle: const Text('Weeks in a row with some activity'),
+                  subtitle: const Text('Days and weeks in a row on your cards'),
                   value: data.showStreaks,
                   onChanged: actions.setShowStreaks,
                 ),
               ],
-            ),
           ),
           const SizedBox(height: Gap.card),
           AppCard(

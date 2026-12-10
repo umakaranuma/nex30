@@ -33,23 +33,34 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
   Widget build(BuildContext context) {
     final data = ref.watch(appProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Progress'),
-        actions: const [
-          ProfileButton(),
-          SizedBox(width: Gap.s),
-        ],
-      ),
-      body: data.activeGoals.isEmpty
-          ? const EmptyState(
-              icon: Icons.insights_outlined,
-              title: 'Nothing to review yet',
-              message: 'Start a resolution and your progress shows up here.',
-            )
-          : ListView(
-              padding: const EdgeInsets.all(Gap.m),
-              children: _content(data),
+      body: SafeArea(
+        child: Column(
+          children: [
+            const PageHeader(
+              overline: 'Route & Consistency',
+              title: 'Progress',
             ),
+            Expanded(
+              child: data.activeGoals.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.insights_outlined,
+                      title: 'Nothing to review yet',
+                      message:
+                          'Start a resolution and your progress shows up here.',
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(
+                        Gap.m,
+                        Gap.s,
+                        Gap.m,
+                        Gap.xl,
+                      ),
+                      children: _content(data),
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -64,8 +75,6 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     const space = SizedBox(height: Gap.m);
 
     return [
-      Text('Route & Consistency', style: context.texts.bodySmall),
-      const SizedBox(height: Gap.s),
       SegmentedButton<_Range>(
         showSelectedIcon: false,
         segments: [
@@ -81,11 +90,17 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
       ),
       space,
       if (coachFirst) ...[coach, space],
-      ...switch (_range) {
-        _Range.week => _week(data, consistency),
-        _Range.sprint => _sprint(data, sprint, stats),
-        _Range.year => _year(data, consistency),
-      },
+      AppCard(
+        padding: const EdgeInsets.all(Gap.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: switch (_range) {
+            _Range.week => _week(data, consistency),
+            _Range.sprint => _sprint(data, sprint, stats),
+            _Range.year => _year(data, consistency),
+          },
+        ),
+      ),
       space,
       if (!coachFirst) ...[coach, space],
       AppCard(
@@ -122,25 +137,38 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
         icon: const Icon(Icons.ios_share),
         label: const Text('Share 30-Day Scorecard'),
       ),
-      const SectionTitle('Your results'),
+      SectionTitle('Your results', count: data.activeGoals.length),
       for (final g in data.activeGoals)
         Padding(
           padding: const EdgeInsets.only(bottom: Gap.card),
           child: AppCard(
             padding: const EdgeInsets.all(Gap.m),
             onTap: () => context.push('/goal/${g.id}'),
-            child: SizedBox(
-              width: double.infinity,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${goalEmoji(g)}  ${g.title}',
-                    style: context.texts.titleMedium,
-                  ),
-                  ResolutionProgress(goal: g),
-                ],
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: IconTile(
+                        goalIcon(g),
+                        color: areaColor(context.colors, g.area),
+                        size: 36,
+                      ),
+                    ),
+                    const SizedBox(width: Gap.card),
+                    Expanded(
+                      child: Text(g.title, style: context.texts.titleMedium),
+                    ),
+                    Icon(
+                      Icons.chevron_right,
+                      color: context.colors.textMuted,
+                    ),
+                  ],
+                ),
+                const Divider(height: Gap.l),
+                ResolutionProgress(goal: g),
+              ],
             ),
           ),
         ),
@@ -158,7 +186,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     Text(detail, style: context.texts.bodySmall),
     const SizedBox(height: Gap.s),
     Heatmap(start: start, marks: marks, colors: context.colors),
-    const SizedBox(height: Gap.s),
+    const SizedBox(height: Gap.card),
     const HeatmapLegend(),
   ];
 

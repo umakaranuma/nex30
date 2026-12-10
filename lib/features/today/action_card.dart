@@ -62,16 +62,15 @@ class _ActionCardState extends ConsumerState<ActionCard> {
     final steps = action.type == TrackingType.subTasks;
     // Open to begin with for those who asked for bite-size steps.
     final open = _stepsOpen ?? data.about.wantsSteps;
-    final detail = [
-      item.goal.title,
-      if (action.minutes != null) '${action.minutes} min',
-      _progressLine(data, item),
+    final done = log?.doneSubTasks.length ?? 0;
+    final extra = [
       if (partial && !_addsAmount(item))
         logSummary(action, log, item.goal.kind),
       ?log?.note,
     ].join(' · ');
 
     final header = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ExcludeSemantics(
           child: IconTile(
@@ -85,61 +84,99 @@ class _ActionCardState extends ConsumerState<ActionCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(action.title, style: context.texts.titleSmall),
-              const SizedBox(height: 2),
-              Text(detail, style: context.texts.bodySmall),
+              Text(
+                [
+                  item.goal.title,
+                  if (action.minutes != null) '${action.minutes} min',
+                ].join(' · '),
+                style: context.texts.bodySmall,
+              ),
+              if (extra.isNotEmpty)
+                Text(
+                  extra,
+                  style: context.texts.bodySmall?.copyWith(
+                    color: context.colors.primary,
+                  ),
+                ),
             ],
+          ),
+        ),
+        _menu(context),
+      ],
+    );
+    final progress = Row(
+      children: [
+        Icon(Icons.repeat, size: 15, color: context.colors.textMuted),
+        const SizedBox(width: Gap.xs),
+        Expanded(
+          child: Text(
+            _progressLine(data, item),
+            style: context.texts.bodySmall,
           ),
         ),
       ],
     );
-    final controls = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(child: _Controls(item: item)),
-        _menu(context),
-      ],
-    );
+    final controls = _Controls(item: item);
 
     return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, Gap.s, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, box) {
-              // Narrow screens and large text put the control underneath.
-              final inline =
-                  box.maxWidth >= 480 &&
-                  MediaQuery.textScalerOf(context).scale(10) <= 12;
-              return inline
-                  ? Row(
-                      children: [
-                        Expanded(child: header),
-                        const SizedBox(width: Gap.s),
-                        controls,
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        header,
-                        const SizedBox(height: Gap.xs),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: controls,
-                        ),
-                      ],
-                    );
-            },
+          header,
+          const SizedBox(height: Gap.card),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: MediaQuery.textScalerOf(context).scale(10) <= 12
+                ? Row(
+                    children: [
+                      Expanded(child: progress),
+                      const SizedBox(width: Gap.s),
+                      controls,
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      progress,
+                      const SizedBox(height: Gap.s),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: controls,
+                      ),
+                    ],
+                  ),
           ),
           if (steps) ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => setState(() => _stepsOpen = !open),
-                icon: Icon(open ? Icons.expand_less : Icons.expand_more),
-                label: Text(
-                  '${log?.doneSubTasks.length ?? 0} of '
-                  '${action.subTasks.length} done',
+            const Divider(height: Gap.l),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => setState(() => _stepsOpen = !open),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(0, Gap.s, 6, Gap.s),
+                child: Row(
+                  children: [
+                    Text(
+                      '$done of ${action.subTasks.length} done',
+                      style: context.texts.labelLarge,
+                    ),
+                    const SizedBox(width: Gap.card),
+                    Expanded(
+                      child: LinearProgressIndicator(
+                        value: action.subTasks.isEmpty
+                            ? 0
+                            : done / action.subTasks.length,
+                        minHeight: 6,
+                        borderRadius: BorderRadius.circular(99),
+                        backgroundColor: context.colors.border,
+                      ),
+                    ),
+                    const SizedBox(width: Gap.s),
+                    Icon(
+                      open ? Icons.expand_less : Icons.expand_more,
+                      color: context.colors.textMuted,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -155,7 +192,8 @@ class _ActionCardState extends ConsumerState<ActionCard> {
     final action = item.action;
     return PopupMenuButton<String>(
       tooltip: 'More for ${action.title}',
-      icon: const Icon(Icons.more_vert),
+      icon: Icon(Icons.more_vert, color: context.colors.textMuted),
+      padding: EdgeInsets.zero,
       onSelected: (choice) async {
         final app = ref.read(appProvider.notifier);
         switch (choice) {
@@ -292,7 +330,7 @@ class _ControlsState extends ConsumerState<_Controls> {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Flexible(child: ValueBox(_clock(started))),
+          ValueBox(_clock(started)),
           const SizedBox(width: Gap.s),
           SquareButton(
             tooltip: started == null ? 'Start ${a.title}' : 'Stop ${a.title}',
@@ -319,13 +357,11 @@ class _ControlsState extends ConsumerState<_Controls> {
         if (a.target > 20)
           addButton
         else
-          Flexible(
-            child: CountStepper(
-              label: '${formatAmount(value)} / ${formatAmount(a.target)}',
-              name: a.title,
-              onLess: value > 0 ? () => _step(-1) : null,
-              onMore: () => _step(1),
-            ),
+          CountStepper(
+            label: '${formatAmount(value)} / ${formatAmount(a.target)}',
+            name: a.title,
+            onLess: value > 0 ? () => _step(-1) : null,
+            onMore: () => _step(1),
           ),
         const SizedBox(width: Gap.s),
         done,
@@ -376,9 +412,8 @@ class DoneTile extends ConsumerWidget {
     final small = item.log?.status == LogStatus.small;
     final timed = item.action.type == TrackingType.duration;
     return Padding(
-      padding: const EdgeInsets.only(bottom: Gap.s),
-      child: AppCard(
-        child: Column(
+      padding: const EdgeInsets.fromLTRB(14, Gap.s, Gap.xs, Gap.s),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -457,7 +492,6 @@ class DoneTile extends ConsumerWidget {
               ),
           ],
         ),
-      ),
     );
   }
 }

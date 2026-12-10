@@ -273,6 +273,8 @@ class Goal {
     this.limit,
     this.answers = const {},
     this.milestones = const [],
+    this.visionImage,
+    this.visionWhy,
   });
 
   final String id;
@@ -307,6 +309,15 @@ class Goal {
   final Map<String, String> answers;
   final List<Milestone> milestones;
 
+  /// Its Vision Board cover: a built-in id, or their own photo's name. Null
+  /// or empty means no card; empty is what removing one writes.
+  final String? visionImage;
+
+  /// Why it matters to them.
+  final String? visionWhy;
+
+  bool get hasVision => visionImage?.isNotEmpty ?? false;
+
   bool get isActive => status == GoalStatus.active;
 
   Milestone? get nextMilestone => milestones.where((m) => !m.done).firstOrNull;
@@ -320,6 +331,8 @@ class Goal {
     double? targetAmount,
     String? outcome,
     List<Milestone>? milestones,
+    String? visionImage,
+    String? visionWhy,
   }) => Goal(
     id: id,
     userId: userId ?? this.userId,
@@ -338,6 +351,8 @@ class Goal {
     limit: limit,
     answers: answers,
     milestones: milestones ?? this.milestones,
+    visionImage: visionImage ?? this.visionImage,
+    visionWhy: visionWhy ?? this.visionWhy,
   );
 
   Map<String, dynamic> toJson() => {
@@ -358,6 +373,9 @@ class Goal {
     'limit_value': limit,
     'answers': answers,
     'milestones': [for (final m in milestones) m.toJson()],
+    // Left out until there is a card, so nothing else depends on the columns.
+    'vision_image_url': ?visionImage,
+    'vision_why': ?visionWhy,
   };
 
   factory Goal.fromJson(Map<String, dynamic> j) => Goal(
@@ -378,6 +396,8 @@ class Goal {
     limit: j['limit_value'] == null ? null : _num(j['limit_value']),
     answers: _stringMap(j['answers']),
     milestones: _milestones(j['milestones']),
+    visionImage: j['vision_image_url'] as String?,
+    visionWhy: j['vision_why'] as String?,
   );
 }
 

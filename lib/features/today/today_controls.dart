@@ -84,8 +84,10 @@ class CountStepper extends StatelessWidget {
           icon: const Icon(Icons.remove, size: 18),
           onPressed: onLess,
         ),
-        Flexible(
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 28, maxWidth: 72),
           child: FittedBox(
+            fit: BoxFit.scaleDown,
             child: Text(label, style: context.texts.titleSmall),
           ),
         ),

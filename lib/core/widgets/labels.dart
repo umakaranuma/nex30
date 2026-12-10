@@ -83,7 +83,7 @@ String logSummary(GoalAction a, ActionLog? log, GoalKind kind) {
       '${log.doneSubTasks.length} of ${a.subTasks.length} steps',
     TrackingType.yesNo => '',
   };
-  final detail = effort.isEmpty ? '' : ' — $effort';
+  final detail = effort.isEmpty ? '' : ' · $effort';
   return switch (log.status) {
     LogStatus.done =>
       kind == GoalKind.target && a.type == TrackingType.targetNumber
@@ -123,9 +123,6 @@ String goalFact(Planner p, Goal g) {
       ].join(' · ');
   }
 }
-
-/// "Learning" shows a book emoji, and so on.
-String goalEmoji(Goal g) => g.area.emoji;
 
 /// "About 25 minutes": only what the steps say they take.
 int minutesFor(Iterable<GoalAction> actions) =>

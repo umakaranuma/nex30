@@ -208,6 +208,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     '${AppConfig.proAiMonthly} AI requests a month: plans, '
                         'easier steps and weekly reviews',
                     '12 weeks of progress history',
+                    'Your own photos on every vision card, and a shareable '
+                        'board',
                   ])
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 3),

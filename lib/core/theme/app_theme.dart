@@ -103,24 +103,76 @@ class AppTheme {
         : base.textTheme;
     text = text.apply(bodyColor: c.text, displayColor: c.text);
     // Tabular figures stop counters and percentages jittering while animating.
-    TextStyle? tab(TextStyle? s, [FontWeight? w]) => s?.copyWith(
+    // Headings sit tight and body text stays close to its natural spacing;
+    // the Material defaults are loose enough to look dated.
+    TextStyle? tab(
+      TextStyle? s, {
+      FontWeight? weight,
+      double spacing = 0,
+      double? size,
+      double? height,
+    }) => s?.copyWith(
       fontFeatures: const [FontFeature.tabularFigures()],
-      fontWeight: w,
+      fontWeight: weight,
+      letterSpacing: spacing,
+      fontSize: size,
+      height: height,
     );
+    const w5 = FontWeight.w500;
+    const w6 = FontWeight.w600;
+    const w7 = FontWeight.w700;
+    const w8 = FontWeight.w800;
     text = text.copyWith(
-      displaySmall: tab(text.displaySmall, FontWeight.w800),
-      headlineMedium: tab(text.headlineMedium, FontWeight.w800),
-      headlineSmall: tab(text.headlineSmall, FontWeight.w700),
-      titleLarge: tab(text.titleLarge, FontWeight.w700),
-      titleMedium: tab(text.titleMedium, FontWeight.w700),
-      titleSmall: tab(text.titleSmall, FontWeight.w600),
-      bodyLarge: tab(text.bodyLarge),
-      bodyMedium: tab(text.bodyMedium),
-      bodySmall: tab(text.bodySmall)?.copyWith(color: c.textMuted),
-      labelLarge: tab(text.labelLarge, FontWeight.w700),
+      displaySmall: tab(text.displaySmall, weight: w8, spacing: -1),
+      headlineMedium: tab(
+        text.headlineMedium,
+        weight: w8,
+        spacing: -0.8,
+        height: 1.15,
+      ),
+      headlineSmall: tab(
+        text.headlineSmall,
+        weight: w8,
+        spacing: -0.5,
+        height: 1.2,
+      ),
+      titleLarge: tab(
+        text.titleLarge,
+        weight: w7,
+        spacing: -0.3,
+        size: 20,
+        height: 1.25,
+      ),
+      titleMedium: tab(
+        text.titleMedium,
+        weight: w7,
+        spacing: -0.2,
+        size: 16,
+        height: 1.3,
+      ),
+      titleSmall: tab(
+        text.titleSmall,
+        weight: w6,
+        spacing: -0.1,
+        size: 15,
+        height: 1.3,
+      ),
+      bodyLarge: tab(text.bodyLarge, size: 15, height: 1.45),
+      bodyMedium: tab(text.bodyMedium, size: 14, height: 1.45),
+      bodySmall: tab(
+        text.bodySmall,
+        size: 13,
+        height: 1.4,
+      )?.copyWith(color: c.textMuted),
+      labelLarge: tab(text.labelLarge, weight: w7, size: 14),
+      labelMedium: tab(text.labelMedium, weight: w6),
+      labelSmall: tab(text.labelSmall, weight: w5),
     );
 
     final radius = BorderRadius.circular(Gap.radius);
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    );
     OutlineInputBorder inputBorder(Color color) => OutlineInputBorder(
       borderRadius: radius,
       borderSide: BorderSide(color: color),
@@ -130,6 +182,7 @@ class AppTheme {
       scaffoldBackgroundColor: c.background,
       textTheme: text,
       extensions: [c],
+      splashFactory: InkSparkle.splashFactory,
       colorScheme:
           ColorScheme.fromSeed(
             seedColor: c.primary,
@@ -174,20 +227,74 @@ class AppTheme {
           backgroundColor: c.primary,
           foregroundColor: c.onPrimary,
           minimumSize: const Size.fromHeight(52),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          shape: buttonShape,
           textStyle: text.labelLarge?.copyWith(fontSize: 16),
         ),
       ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: c.text,
+          minimumSize: const Size(0, 48),
+          side: BorderSide(color: c.border),
+          shape: buttonShape,
+          textStyle: text.labelLarge,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 44),
+          shape: buttonShape,
+          textStyle: text.labelLarge,
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          backgroundColor: c.card,
+          foregroundColor: c.textMuted,
+          selectedBackgroundColor: c.primary.withValues(alpha: 0.16),
+          selectedForegroundColor: c.primary,
+          side: BorderSide(color: c.border),
+          textStyle: text.labelLarge,
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: c.textMuted,
+        titleTextStyle: text.titleSmall,
+        subtitleTextStyle: text.bodySmall,
+        minVerticalPadding: Gap.card,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: c.card,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: c.border),
+        ),
+        textStyle: text.bodyMedium,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: c.card,
+        shape: RoundedRectangleBorder(borderRadius: radius),
+      ),
+      dividerTheme: DividerThemeData(color: c.border, thickness: 1, space: 1),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: c.primary,
         foregroundColor: c.onPrimary,
+        elevation: 2,
+        shape: buttonShape,
       ),
       chipTheme: ChipThemeData(
         backgroundColor: c.card,
-        selectedColor: c.accent.withValues(alpha: 0.18),
-        side: BorderSide(color: c.border),
+        selectedColor: c.primary.withValues(alpha: 0.16),
+        checkmarkColor: c.primary,
+        labelStyle: text.labelLarge?.copyWith(color: c.text, fontWeight: w6),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        shape: const StadiumBorder(),
+        side: WidgetStateBorderSide.resolveWith(
+          (s) => BorderSide(
+            color: s.contains(WidgetState.selected) ? c.primary : c.border,
+          ),
+        ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: c.card,

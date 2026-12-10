@@ -209,7 +209,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             const SizedBox(height: Gap.s),
             Wrap(
               spacing: Gap.s,
-              runSpacing: Gap.s,
+              runSpacing: 0,
               children: [
                 for (var d = 1; d <= 7; d++)
                   FilterChip(
@@ -236,7 +236,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       context,
       (sheet) => Wrap(
         spacing: Gap.s,
-        runSpacing: Gap.s,
+        runSpacing: 0,
         children: [
           for (var i = 1; i <= 6; i++)
             ActionChip(
@@ -318,7 +318,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionTitle(title),
-        Wrap(spacing: Gap.s, runSpacing: Gap.xs, children: chips),
+        Wrap(spacing: Gap.s, runSpacing: 0, children: chips),
       ],
     );
     Widget choice(String label, bool selected, VoidCallback onTap) =>
@@ -489,7 +489,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           const SizedBox(height: Gap.s),
           Wrap(
             spacing: Gap.s,
-            runSpacing: Gap.s,
+            runSpacing: 0,
             children: [
               for (var d = 1; d <= 7; d++)
                 ChoiceChip(
@@ -638,9 +638,26 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   }
 
   List<Widget> _heading() => [
-    Text(
-      '${_resolution.area.emoji}  ${_offer?.title ?? _resolution.title}',
-      style: context.texts.headlineSmall,
+    Padding(
+      padding: const EdgeInsets.only(bottom: Gap.card),
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: IconTile(
+              areaIcon(_resolution.area),
+              color: areaColor(context.colors, _resolution.area),
+              size: 52,
+            ),
+          ),
+          const SizedBox(width: Gap.card),
+          Expanded(
+            child: Text(
+              _offer?.title ?? _resolution.title,
+              style: context.texts.headlineSmall,
+            ),
+          ),
+        ],
+      ),
     ),
   ];
 
@@ -666,7 +683,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           ),
           Ask.one || Ask.many => Wrap(
             spacing: Gap.s,
-            runSpacing: Gap.xs,
+            runSpacing: 0,
             children: [
               for (final o in q.options)
                 FilterChip(
@@ -789,19 +806,33 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       if (chosen.isEmpty)
         const Text('Pick a first step, or add an action of your own.')
       else ...[
-        Text(planSize([for (final c in chosen) c.draft])),
+        Text(
+          planSize([for (final c in chosen) c.draft]),
+          style: context.texts.bodySmall,
+        ),
         const SizedBox(height: Gap.s),
-        for (final c in chosen)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(c.draft.title),
-            subtitle: Text(_schedule(c.draft)),
-            trailing: IconButton(
-              tooltip: 'Edit ${c.draft.title}',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => _edit(c),
-            ),
-          ),
+        GroupCard(
+          children: [
+            for (final c in chosen)
+              ListTile(
+                contentPadding: const EdgeInsets.only(
+                  left: Gap.m,
+                  right: Gap.xs,
+                ),
+                title: Text(c.draft.title),
+                subtitle: Text(_schedule(c.draft)),
+                trailing: IconButton(
+                  tooltip: 'Edit ${c.draft.title}',
+                  icon: Icon(
+                    Icons.edit_outlined,
+                    size: 20,
+                    color: context.colors.textMuted,
+                  ),
+                  onPressed: () => _edit(c),
+                ),
+              ),
+          ],
+        ),
         ..._quickSetup(),
         if (offer.milestones.isNotEmpty)
           Text(

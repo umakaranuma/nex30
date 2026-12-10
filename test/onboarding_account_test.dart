@@ -21,7 +21,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilterChip, '📱  Digital balance'));
+    await tester.tap(find.widgetWithText(FilterChip, 'Digital balance'));
     await tester.pumpAndSettle();
 
     final search = find.byKey(const Key('resolution-search'));

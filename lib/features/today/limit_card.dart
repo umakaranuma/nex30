@@ -13,9 +13,12 @@ import 'today_sheets.dart';
 
 /// A daily number the person wants to stay under: screen time, or a count.
 class LimitCard extends ConsumerWidget {
-  const LimitCard({super.key, required this.goal});
+  const LimitCard({super.key, required this.goal, this.opens = true});
 
   final Goal goal;
+
+  /// Whether tapping it opens the resolution.
+  final bool opens;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,12 +37,25 @@ class LimitCard extends ConsumerWidget {
       await app.logMeasure(goal, next);
     }
 
+    final left = limit == null || value == null ? null : limit - value;
+    final status = value == null
+        ? 'Nothing logged yet'
+        : over
+        ? 'Over today. Tomorrow is a new day.'
+        : left == null
+        ? '${formatAmount(value)}$unit today'
+        : left == 0
+        ? 'At your limit'
+        : '${formatAmount(left)}$unit left today';
+
     return AppCard(
-      onTap: () => openGoal(context, goal.id),
+      padding: const EdgeInsets.all(14),
+      onTap: opens ? () => openGoal(context, goal.id) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ExcludeSemantics(
                 child: IconTile(goalIcon(goal), color: areaColor(c, goal.area)),
@@ -51,52 +67,63 @@ class LimitCard extends ConsumerWidget {
                   children: [
                     Text(goal.title, style: context.texts.titleSmall),
                     Text(
-                      [
-                        if (limit != null)
-                          'Stay at or under ${formatAmount(limit)}$unit',
-                        value == null
-                            ? 'Nothing logged today'
-                            : '${formatAmount(value)}$unit logged',
-                        if (over) 'Over today. Tomorrow is a new day.',
-                      ].join(' · '),
+                      limit == null
+                          ? 'Daily number'
+                          : 'Limit ${formatAmount(limit)}$unit a day',
                       style: context.texts.bodySmall,
                     ),
                   ],
                 ),
               ),
+              if (opens) Icon(Icons.chevron_right, color: c.textMuted),
             ],
           ),
-          if (limit != null && limit > 0 && value != null) ...[
-            const SizedBox(height: Gap.s),
-            LinearProgressIndicator(
-              value: (value / limit).clamp(0, 1),
-              minHeight: 6,
-              borderRadius: BorderRadius.circular(99),
-              backgroundColor: c.border,
-              color: over ? c.warning : c.primary,
-              semanticsLabel:
-                  '${formatAmount(value)} of ${formatAmount(limit)}$unit',
-            ),
-          ],
-          const SizedBox(height: Gap.xs),
-          Align(
-            alignment: Alignment.centerRight,
-            child: screen
-                ? SquareButton(
-                    tooltip: measureAction(goal)!,
-                    icon: Icons.edit_note,
-                    onPressed: () => logMeasurement(context, ref, goal),
-                  )
-                : CountStepper(
-                    label: limit == null
-                        ? formatAmount(value ?? 0)
-                        : '${formatAmount(value ?? 0)} / ${formatAmount(limit)}',
-                    name: goal.title,
-                    onLess: (value ?? 0) > 0
-                        ? () => set((value ?? 0) - 1)
-                        : null,
-                    onMore: () => set((value ?? 0) + 1),
-                  ),
+          const SizedBox(height: Gap.card),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      status,
+                      style: context.texts.bodySmall?.copyWith(
+                        color: over ? c.warning : null,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    LinearProgressIndicator(
+                      value: limit == null || limit <= 0
+                          ? 0
+                          : ((value ?? 0) / limit).clamp(0, 1),
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(99),
+                      backgroundColor: c.border,
+                      color: over ? c.warning : c.primary,
+                      semanticsLabel: limit == null
+                          ? status
+                          : '${formatAmount(value ?? 0)} of '
+                                '${formatAmount(limit)}$unit',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: Gap.m),
+              screen
+                  ? SquareButton(
+                      tooltip: measureAction(goal)!,
+                      icon: Icons.edit_note,
+                      onPressed: () => logMeasurement(context, ref, goal),
+                    )
+                  : CountStepper(
+                      label: formatAmount(value ?? 0),
+                      name: goal.title,
+                      onLess: (value ?? 0) > 0
+                          ? () => set((value ?? 0) - 1)
+                          : null,
+                      onMore: () => set((value ?? 0) + 1),
+                    ),
+            ],
           ),
         ],
       ),

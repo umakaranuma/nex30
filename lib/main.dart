@@ -5,6 +5,7 @@ import 'app.dart';
 import 'core/config/env.dart';
 import 'core/database/local_store.dart';
 import 'services/supabase_service.dart';
+import 'services/vision_photos.dart';
 import 'state/app_controller.dart';
 
 Future<void> main() async {
@@ -25,10 +26,14 @@ Future<void> main() async {
     );
   }
   final store = await HiveStore.open();
+  final photos = await VisionPhotos.open();
 
   runApp(
     ProviderScope(
-      overrides: [localStoreProvider.overrideWithValue(store)],
+      overrides: [
+        localStoreProvider.overrideWithValue(store),
+        visionPhotosProvider.overrideWithValue(photos),
+      ],
       child: const Nex30App(),
     ),
   );

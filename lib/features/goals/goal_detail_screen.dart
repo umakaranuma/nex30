@@ -116,12 +116,23 @@ class GoalDetailScreen extends ConsumerWidget {
       if (titles.isEmpty) continue;
       rows.add(
         Padding(
-          padding: const EdgeInsets.only(bottom: Gap.s),
-          child: Column(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Gap.m,
+            vertical: Gap.card,
+          ),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(dayLabel(day, data.today), style: context.texts.bodySmall),
-              Text(titles.join(', ')),
+              SizedBox(
+                width: MediaQuery.textScalerOf(context).scale(96),
+                child: Text(
+                  dayLabel(day, data.today),
+                  style: context.texts.titleSmall?.copyWith(
+                    color: i == 0 ? context.colors.primary : null,
+                  ),
+                ),
+              ),
+              Expanded(child: Text(titles.join(', '))),
             ],
           ),
         ),
@@ -129,8 +140,10 @@ class GoalDetailScreen extends ConsumerWidget {
     }
     return [
       const SectionTitle('My schedule'),
-      if (rows.isEmpty) const Text('Nothing in the next seven days.'),
-      ...rows,
+      if (rows.isEmpty)
+        const Text('Nothing in the next seven days.')
+      else
+        GroupCard(children: rows),
     ];
   }
 
@@ -182,17 +195,33 @@ class GoalDetailScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(Gap.m),
+        padding: const EdgeInsets.fromLTRB(Gap.m, 0, Gap.m, Gap.xl),
         children: [
-          Text(
-            '${goal.area.emoji}  ${goal.area.label}',
-            style: context.texts.bodySmall,
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: IconTile(
+                  goalIcon(goal),
+                  color: areaColor(context.colors, goal.area),
+                  size: 52,
+                ),
+              ),
+              const SizedBox(width: Gap.card),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(goal.area.label, style: context.texts.bodySmall),
+                    Text(goal.title, style: context.texts.headlineSmall),
+                  ],
+                ),
+              ),
+            ],
           ),
-          Text(goal.title, style: context.texts.headlineSmall),
           if (goal.status == GoalStatus.later) ...[
-            const SizedBox(height: Gap.s),
+            const SizedBox(height: Gap.m),
             const Text('Saved for later. It has no daily steps yet.'),
-            const SizedBox(height: Gap.s),
+            const SizedBox(height: Gap.card),
             FilledButton.icon(
               onPressed: () {
                 if (!data.canAddGoal) {
@@ -214,6 +243,8 @@ class GoalDetailScreen extends ConsumerWidget {
               onTap: () => _editOutcome(context, ref, goal),
               child: Row(
                 children: [
+                  Icon(Icons.flag_outlined, color: context.colors.primary),
+                  const SizedBox(width: Gap.card),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,120 +263,135 @@ class GoalDetailScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const Icon(
+                  const SizedBox(width: Gap.s),
+                  Icon(
                     Icons.edit_outlined,
+                    size: 20,
+                    color: context.colors.textMuted,
                     semanticLabel: 'Edit my outcome',
                   ),
                 ],
               ),
             ),
-            SectionTitle(project ? 'My tasks' : 'My chosen steps'),
-            for (final a in actions)
-              Padding(
-                padding: const EdgeInsets.only(bottom: Gap.s),
-                child: AppCard(
-                  onTap: () => _edit(context, ref, goal, a),
-                  child: Row(
-                    children: [
-                      if (project)
-                        Checkbox(
-                          value: planner.isFinished(a),
-                          semanticLabel: 'Complete ${a.title}',
-                          onChanged: (_) => _toggleTask(controller, planner, a),
-                        )
-                      else
-                        Icon(Icons.repeat, color: context.colors.textMuted),
-                      const SizedBox(width: Gap.card),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+            SectionTitle(
+              project ? 'My tasks' : 'My chosen steps',
+              trailing: actions.length < _maxActions
+                  ? TextButton.icon(
+                      onPressed: () => _add(context, ref, goal),
+                      icon: const Icon(Icons.add),
+                      label: Text(project ? 'Add task' : 'Add action'),
+                    )
+                  : null,
+            ),
+            if (actions.isEmpty)
+              const Text('No steps yet. Add one when you are ready.')
+            else
+              GroupCard(
+                children: [
+                  for (final a in actions)
+                    InkWell(
+                      onTap: () => _edit(context, ref, goal, a),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          Gap.card,
+                          Gap.card,
+                          Gap.xs,
+                          Gap.card,
+                        ),
+                        child: Row(
                           children: [
-                            Text(a.title, style: context.texts.titleSmall),
-                            Text(
-                              [
-                                if (a.minutes != null) '${a.minutes} min',
-                                scheduleLabel(
-                                  a.weekdays,
-                                  a.perWeek,
-                                  monthly: a.monthly,
-                                ),
-                                if (a.reminderTime != null)
-                                  'reminder ${a.reminderTime}',
-                                if (a.smallTitle != null)
-                                  'busy day: ${a.smallTitle}',
-                              ].join(' · '),
-                              style: context.texts.bodySmall,
+                            if (project)
+                              Checkbox(
+                                value: planner.isFinished(a),
+                                semanticLabel: 'Complete ${a.title}',
+                                onChanged: (_) =>
+                                    _toggleTask(controller, planner, a),
+                              )
+                            else
+                              IconTile(
+                                Icons.repeat,
+                                color: context.colors.accent,
+                                size: 36,
+                              ),
+                            const SizedBox(width: Gap.card),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    a.title,
+                                    style: context.texts.titleSmall,
+                                  ),
+                                  Text(
+                                    [
+                                      if (a.minutes != null) '${a.minutes} min',
+                                      scheduleLabel(
+                                        a.weekdays,
+                                        a.perWeek,
+                                        monthly: a.monthly,
+                                      ),
+                                      if (a.reminderTime != null)
+                                        'reminder ${a.reminderTime}',
+                                    ].join(' · '),
+                                    style: context.texts.bodySmall,
+                                  ),
+                                  if (a.smallTitle != null)
+                                    Text(
+                                      'Busy day: ${a.smallTitle}',
+                                      style: context.texts.bodySmall,
+                                    ),
+                                ],
+                              ),
                             ),
+                            _actionMenu(context, controller, goal, a, ref),
                           ],
                         ),
                       ),
-                      PopupMenuButton<String>(
-                        tooltip: 'Options for ${a.title}',
-                        onSelected: (choice) async {
-                          switch (choice) {
-                            case 'edit':
-                              await _edit(context, ref, goal, a);
-                            case 'easier':
-                              await showAdjustSheet(context, a);
-                            case 'delete':
-                              final yes = await confirm(
-                                context,
-                                title: 'Delete this action?',
-                                message: 'Its history is removed too.',
-                                action: 'Delete',
-                              );
-                              if (yes) await controller.deleteAction(a);
-                          }
-                        },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'edit', child: Text('Edit')),
-                          PopupMenuItem(
-                            value: 'easier',
-                            child: Text('Make this easier'),
-                          ),
-                          PopupMenuItem(value: 'delete', child: Text('Delete')),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            if (actions.length < _maxActions)
-              TextButton.icon(
-                onPressed: () => _add(context, ref, goal),
-                icon: const Icon(Icons.add),
-                label: Text(project ? 'Add task' : 'Add action'),
+                    ),
+                ],
               ),
             if (goal.milestones.isNotEmpty) ...[
               const SectionTitle('Milestones'),
-              for (var i = 0; i < goal.milestones.length; i++)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: Text(goal.milestones[i].title),
-                  value: goal.milestones[i].done,
-                  onChanged: (_) => controller.toggleMilestone(goal, i),
-                ),
+              GroupCard(
+                children: [
+                  for (var i = 0; i < goal.milestones.length; i++)
+                    CheckboxListTile(
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(goal.milestones[i].title),
+                      value: goal.milestones[i].done,
+                      onChanged: (_) => controller.toggleMilestone(goal, i),
+                    ),
+                ],
+              ),
             ],
             if (goal.isActive) ..._schedule(context, data, planner, goal),
             const SectionTitle('My progress'),
-            if (goal.kind == GoalKind.target && target != null) ...[
-              LinearProgressIndicator(
-                value: target > 0 ? (total / target).clamp(0, 1) : 0,
-                minHeight: 8,
-                borderRadius: BorderRadius.circular(99),
-                backgroundColor: context.colors.border,
-                semanticsLabel: goalFact(planner, goal),
+            AppCard(
+              padding: const EdgeInsets.all(Gap.m),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (goal.kind == GoalKind.target && target != null) ...[
+                    LinearProgressIndicator(
+                      value: target > 0 ? (total / target).clamp(0, 1) : 0,
+                      minHeight: 8,
+                      borderRadius: BorderRadius.circular(99),
+                      backgroundColor: context.colors.border,
+                      semanticsLabel: goalFact(planner, goal),
+                    ),
+                    const SizedBox(height: Gap.xs),
+                    Text(
+                      total >= target
+                          ? 'Target reached.'
+                          : '${withUnit(target - total, goal.unit)} to go',
+                      style: context.texts.bodySmall,
+                    ),
+                    const SizedBox(height: Gap.card),
+                  ],
+                  ResolutionProgress(goal: goal),
+                ],
               ),
-              const SizedBox(height: Gap.xs),
-              Text(
-                total >= target
-                    ? 'Target reached.'
-                    : '${withUnit(target - total, goal.unit)} to go',
-                style: context.texts.bodySmall,
-              ),
-            ],
-            ResolutionProgress(goal: goal),
+            ),
             const SectionTitle('Adjust plan'),
             if (goal.status != GoalStatus.active)
               FilledButton.icon(
@@ -364,12 +410,14 @@ class GoalDetailScreen extends ConsumerWidget {
                 ),
               )
             else ...[
-              if (!project && actions.isNotEmpty)
+              if (!project && actions.isNotEmpty) ...[
                 FilledButton.icon(
                   onPressed: () => _makeEasier(context, actions),
                   icon: const Icon(Icons.tune),
                   label: const Text('Make this easier'),
                 ),
+                const SizedBox(height: Gap.s),
+              ],
               OutlinedButton.icon(
                 onPressed: () => controller.setStatus(goal, GoalStatus.paused),
                 icon: const Icon(Icons.pause),
@@ -382,6 +430,38 @@ class GoalDetailScreen extends ConsumerWidget {
       ),
     );
   }
+
+  Widget _actionMenu(
+    BuildContext context,
+    AppController controller,
+    Goal goal,
+    GoalAction a,
+    WidgetRef ref,
+  ) => PopupMenuButton<String>(
+    tooltip: 'Options for ${a.title}',
+    icon: Icon(Icons.more_vert, color: context.colors.textMuted),
+    onSelected: (choice) async {
+      switch (choice) {
+        case 'edit':
+          await _edit(context, ref, goal, a);
+        case 'easier':
+          await showAdjustSheet(context, a);
+        case 'delete':
+          final yes = await confirm(
+            context,
+            title: 'Delete this action?',
+            message: 'Its history is removed too.',
+            action: 'Delete',
+          );
+          if (yes) await controller.deleteAction(a);
+      }
+    },
+    itemBuilder: (_) => const [
+      PopupMenuItem(value: 'edit', child: Text('Edit')),
+      PopupMenuItem(value: 'easier', child: Text('Make this easier')),
+      PopupMenuItem(value: 'delete', child: Text('Delete')),
+    ],
+  );
 
   /// A task is finished by any day's record, so unticking clears them all.
   Future<void> _toggleTask(
@@ -403,10 +483,17 @@ class GoalDetailScreen extends ConsumerWidget {
     Goal goal,
     List<GoalAction> actions,
   ) {
-    final rows = <Widget>[];
+    // Grouped by week, so a long record stays readable.
+    final thisWeek = weekStart(data.today);
+    final weeks = <String, List<Widget>>{};
     for (var i = 0; i < 14; i++) {
       final day = addDays(data.today, -i);
       if (day.isBefore(goal.startDate)) break;
+      final week = !day.isBefore(thisWeek)
+          ? 'This week'
+          : !day.isBefore(addDays(thisWeek, -7))
+          ? 'Last week'
+          : 'Earlier';
       for (final a in actions) {
         final log = planner.log(a, day);
         final due =
@@ -415,17 +502,38 @@ class GoalDetailScreen extends ConsumerWidget {
             (!a.monthly || day.day <= 7);
         // Flexible schedules have no fixed days, so every day can be edited.
         if (log == null && a.hasFixedDays && !due) continue;
-        rows.add(_HistoryRow(goal: goal, action: a, date: day, log: log));
+        (weeks[week] ??= []).add(
+          _HistoryRow(
+            goal: goal,
+            action: a,
+            date: day,
+            log: log,
+            showAction: actions.length > 1,
+          ),
+        );
       }
     }
-    if (rows.isEmpty) return const [];
+    if (weeks.isEmpty) return const [];
     return [
       const SectionTitle('History'),
       Text(
         'Forgot to record something? Correct it here.',
         style: context.texts.bodySmall,
       ),
-      ...rows,
+      for (final week in weeks.entries) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: Gap.card, bottom: Gap.s),
+          child: Text(
+            week.key.toUpperCase(),
+            semanticsLabel: week.key,
+            style: context.texts.labelMedium?.copyWith(
+              color: context.colors.textMuted,
+              letterSpacing: 0.8,
+            ),
+          ),
+        ),
+        GroupCard(children: week.value),
+      ],
     ];
   }
 }
@@ -436,12 +544,16 @@ class _HistoryRow extends ConsumerWidget {
     required this.action,
     required this.date,
     required this.log,
+    required this.showAction,
   });
 
   final Goal goal;
   final GoalAction action;
   final DateTime date;
   final ActionLog? log;
+
+  /// Which step it was, only worth saying when there are several.
+  final bool showAction;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -451,13 +563,27 @@ class _HistoryRow extends ConsumerWidget {
         goal.kind == GoalKind.target &&
         action.type == TrackingType.targetNumber;
     final label = '${dayLabel(date, today)} · ${action.title}';
+    final c = context.colors;
+    final (icon, color) = switch (log?.status) {
+      LogStatus.done => (Icons.check_circle, c.primary),
+      LogStatus.small => (Icons.check_circle_outline, c.primary),
+      LogStatus.skipped => (Icons.remove_circle_outline, c.warning),
+      LogStatus.moved => (Icons.arrow_circle_right_outlined, c.accent),
+      _ => (Icons.circle_outlined, c.textMuted),
+    };
     return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(label),
-      subtitle: Text(logSummary(action, log, goal.kind)),
+      contentPadding: const EdgeInsets.only(left: Gap.m, right: Gap.xs),
+      leading: Icon(icon, color: color),
+      title: Text(dayLabel(date, today)),
+      subtitle: Text(
+        [
+          if (showAction) action.title,
+          logSummary(action, log, goal.kind),
+        ].join(' · '),
+      ),
       trailing: PopupMenuButton<String>(
         tooltip: 'Correct $label',
-        icon: const Icon(Icons.edit_outlined),
+        icon: Icon(Icons.edit_outlined, size: 20, color: c.textMuted),
         onSelected: (choice) async {
           switch (choice) {
             case 'done':

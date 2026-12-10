@@ -11,6 +11,7 @@ import '../../core/widgets/ui.dart';
 import '../../domain/sprint.dart';
 import '../../models/models.dart';
 import '../../state/app_controller.dart';
+import '../vision/vision_board.dart';
 
 class GoalsScreen extends ConsumerStatefulWidget {
   const GoalsScreen({super.key});
@@ -20,84 +21,88 @@ class GoalsScreen extends ConsumerStatefulWidget {
 }
 
 class _GoalsScreenState extends ConsumerState<GoalsScreen> {
-  bool _saved = false;
+  bool _vision = false;
 
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(appProvider);
+    final active = data.activeGoals.length;
+    // Late in the year, the year being planned is the next one.
+    final year = data.today.month >= 11 ? data.today.year + 1 : data.today.year;
+    final c = context.colors;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Goals'),
-        actions: const [
-          ProfileButton(),
-          SizedBox(width: Gap.s),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'add-from-goals',
-        onPressed: () => context.push('/add'),
-        icon: const Icon(Icons.add),
-        label: const Text('Add'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.m, 96),
-        children: [
-          SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: false, label: Text('Active')),
-              ButtonSegment(value: true, label: Text('Saved')),
-            ],
-            selected: {_saved},
-            onSelectionChanged: (s) => setState(() => _saved = s.single),
-          ),
-          const SizedBox(height: Gap.card),
-          ...(_saved ? _later(data) : _active(data)),
-        ],
+      floatingActionButton: _vision
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: 'add-from-goals',
+              onPressed: () => context.push('/add'),
+              icon: const Icon(Icons.add),
+              label: const Text('Add'),
+            ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            PageHeader(
+              overline: _vision
+                  ? 'Picture your $year milestones'
+                  : data.isPro
+                  ? '$active active'
+                  : '$active of ${AppConfig.freeActiveGoals} free in use',
+              title: _vision ? 'Vision Board' : 'Goals',
+            ),
+            Expanded(
+              child: ListView(
+                // Each view keeps its own scroll position.
+                key: ValueKey(_vision),
+                padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.m, 96),
+                children: [
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    style: SegmentedButton.styleFrom(
+                      selectedBackgroundColor: c.primary,
+                      selectedForegroundColor: c.onPrimary,
+                    ),
+                    segments: const [
+                      ButtonSegment(
+                        value: false,
+                        label: Text('Active Sprints'),
+                      ),
+                      ButtonSegment(value: true, label: Text('Vision Board')),
+                    ],
+                    selected: {_vision},
+                    onSelectionChanged: (s) =>
+                        setState(() => _vision = s.single),
+                  ),
+                  const SizedBox(height: Gap.m),
+                  if (_vision)
+                    VisionBoard(year: year)
+                  else ...[
+                    ..._active(data),
+                    ..._later(data),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   List<Widget> _active(AppData data) => [
-    AppCard(
-      borderColor: context.colors.primary,
-      padding: const EdgeInsets.all(Gap.m),
+    NoticeCard(
+      icon: Icons.auto_awesome,
+      color: context.colors.primary,
+      title: 'AI Magic Goal Breakdown',
+      detail: 'Write what you want in plain words and get small daily steps.',
       onTap: () => context.push('/add'),
-      child: Row(
-        children: [
-          Icon(Icons.auto_awesome, color: context.colors.primary),
-          const SizedBox(width: Gap.card),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'AI Magic Goal Breakdown',
-                  style: context.texts.titleSmall,
-                ),
-                Text(
-                  'Write what you want in plain words and get small daily steps.',
-                  style: context.texts.bodySmall,
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right),
-        ],
-      ),
     ),
-    SectionTitle('Active $sprintLength-Day Sprints'),
+    SectionTitle(
+      'Active $sprintLength-Day Sprints',
+      count: data.activeGoals.isEmpty ? null : data.activeGoals.length,
+    ),
     if (data.activeGoals.isEmpty)
       const Text('Nothing is running yet. Add one whenever you are ready.'),
-    if (!data.isPro && data.activeGoals.isNotEmpty)
-      Padding(
-        padding: const EdgeInsets.only(bottom: Gap.s),
-        child: Text(
-          '${data.activeGoals.length} of ${AppConfig.freeActiveGoals} free '
-          'resolutions active',
-          style: context.texts.bodySmall,
-        ),
-      ),
     for (final g in data.activeGoals)
       Padding(
         padding: const EdgeInsets.only(bottom: Gap.card),
@@ -111,49 +116,36 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
       ('Paused', GoalStatus.paused),
       ('Finished', GoalStatus.done),
     ];
-    if (data.goals.every((g) => g.isActive)) {
-      return const [
-        Text('Nothing saved for later. Paused and finished ones show here.'),
-      ];
-    }
     return [
       for (final (title, status) in sections)
         if (data.goals.any((g) => g.status == status)) ...[
-          SectionTitle(title),
-          for (final g in data.goals)
-            if (g.status == status)
-              Padding(
-                padding: const EdgeInsets.only(bottom: Gap.s),
-                child: AppCard(
-                  onTap: () => context.push('/goal/${g.id}'),
-                  child: Row(
-                    children: [
-                      ExcludeSemantics(
-                        child: IconTile(
-                          goalIcon(g),
-                          color: areaColor(context.colors, g.area),
-                        ),
+          SectionTitle(
+            title,
+            count: data.goals.where((g) => g.status == status).length,
+          ),
+          GroupCard(
+            children: [
+              for (final g in data.goals)
+                if (g.status == status)
+                  ListTile(
+                    onTap: () => context.push('/goal/${g.id}'),
+                    leading: ExcludeSemantics(
+                      child: IconTile(
+                        goalIcon(g),
+                        color: areaColor(context.colors, g.area),
+                        size: 40,
                       ),
-                      const SizedBox(width: Gap.card),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(g.title, style: context.texts.titleSmall),
-                            Text(
-                              status == GoalStatus.later
-                                  ? 'Tap to plan it when you are ready.'
-                                  : goalFact(data.planner, g),
-                              style: context.texts.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right),
-                    ],
+                    ),
+                    title: Text(g.title),
+                    subtitle: Text(
+                      status == GoalStatus.later
+                          ? 'Tap to plan it when you are ready.'
+                          : goalFact(data.planner, g),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
                   ),
-                ),
-              ),
+            ],
+          ),
         ],
     ];
   }
@@ -173,37 +165,66 @@ class _SprintCard extends StatelessWidget {
     final stats = consistency.stats(sprint.start, sprintLength);
     final pace = stats.pace;
     final streak = consistency.streak;
+    final c = context.colors;
+    final tone = pace == null || Pace.of(pace) == Pace.onTrack
+        ? c.primary
+        : c.warning;
+    // A flat line says nothing the bar does not.
+    final varied = stats.trend.toSet().length > 1;
     return AppCard(
       padding: const EdgeInsets.all(Gap.m),
       onTap: () => context.push('/goal/${goal.id}'),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: Gap.s,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: IconTile(goalIcon(goal), color: areaColor(c, goal.area)),
+              ),
+              const SizedBox(width: Gap.card),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(goal.title, style: context.texts.titleMedium),
+                    Text(
+                      '${goal.area.label} · Day ${sprint.day} of $sprintLength',
+                      style: context.texts.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: c.textMuted),
+            ],
+          ),
+          const SizedBox(height: Gap.card),
+          Row(
             children: [
               Pill(
-                goal.area.label,
-                color: areaColor(context.colors, goal.area),
-                icon: goalIcon(goal),
+                pace == null ? 'Just started' : Pace.of(pace).label,
+                color: tone,
               ),
-              Text(
-                'Day ${sprint.day} of $sprintLength',
-                style: context.texts.bodySmall,
+              const SizedBox(width: Gap.s),
+              Expanded(
+                child: Text(
+                  goalNote(data.planner, goal),
+                  textAlign: TextAlign.end,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.texts.bodySmall,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: Gap.s),
-          Text(goal.title, style: context.texts.titleMedium),
-          Text(goalNote(data.planner, goal), style: context.texts.bodySmall),
           if (goal.deadline != null)
             Text(
               'By ${DateFormat('d MMM y').format(goal.deadline!)}',
               style: context.texts.bodySmall,
             ),
-          if (stats.trend.length > 1) ...[
-            const SizedBox(height: Gap.s),
+          if (varied) ...[
+            const SizedBox(height: Gap.card),
             TrendChart(
               stats.trend,
               height: 36,
@@ -211,33 +232,20 @@ class _SprintCard extends StatelessWidget {
               label: 'Pace so far: $pace percent',
             ),
           ],
-          const SizedBox(height: Gap.s),
+          const SizedBox(height: Gap.card),
           LinearProgressIndicator(
             value: stats.met / sprintLength,
             minHeight: 6,
             borderRadius: BorderRadius.circular(99),
-            backgroundColor: context.colors.border,
+            backgroundColor: c.border,
             semanticsLabel: '${stats.met} of $sprintLength days',
           ),
-          const SizedBox(height: Gap.xs),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: Gap.card,
-            children: [
-              Text(
-                pace == null
-                    ? '${stats.met} / $sprintLength days · Just started'
-                    : '${stats.met} / $sprintLength days · $pace% '
-                          '${Pace.of(pace).label}',
-                style: context.texts.bodySmall,
-              ),
-              if (data.showStreaks)
-                Text(
-                  'Streak: ${plural(streak, 'day')}',
-                  style: context.texts.bodySmall,
-                ),
-            ],
-          ),
+          const SizedBox(height: Gap.m),
+          StatRow([
+            Stat('${stats.met}/$sprintLength', 'days met'),
+            Stat(pace == null ? '–' : '$pace%', 'pace', color: tone),
+            if (data.showStreaks) Stat('$streak', 'day streak'),
+          ]),
         ],
       ),
     );

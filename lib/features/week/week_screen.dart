@@ -52,91 +52,137 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
     final used = minutesFor(items.map((i) => i.action));
     final over = budget != null && used > budget;
 
+    final sunday = addDays(monday, 6);
+    final range = monday.month == sunday.month
+        ? '${monday.day} – ${DateFormat('d MMMM').format(sunday)}'
+        : '${DateFormat('d MMM').format(monday)} – '
+              '${DateFormat('d MMM').format(sunday)}';
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Week'),
-        actions: const [
-          ProfileButton(),
-          SizedBox(width: Gap.s),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(Gap.m),
-        children: [
-          Text('Week Planner', style: context.texts.titleLarge),
-          Text(
-            total == 0
-                ? 'Nothing planned this week.'
-                : 'About $total minutes this week.',
-            style: context.texts.bodySmall,
-          ),
-          if (heavy > 0)
-            Text(
-              '${plural(heavy, 'day')} over your $budget minutes. Tap a step '
-              'to lighten it.',
-              style: context.texts.bodySmall?.copyWith(color: c.warning),
-            ),
-          const SizedBox(height: Gap.card),
-          Row(
-            children: [
-              for (var i = 0; i < 7; i++)
-                Expanded(
-                  child: _DayCell(
-                    day: days[i],
-                    selected: days[i] == selected,
-                    heavy: budget != null && minutes[i] > budget,
-                    onTap: () => setState(() => _picked = days[i]),
-                  ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            PageHeader(overline: range, title: 'Week'),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  Gap.m,
+                  Gap.s,
+                  Gap.m,
+                  Gap.xl,
                 ),
-            ],
-          ),
-          const SizedBox(height: Gap.card),
-          AppCard(
-            padding: const EdgeInsets.all(Gap.m),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Daily Time Budget', style: context.texts.titleSmall),
-                Text(
-                  budget == null
-                      ? '$used mins allocated'
-                      : '$used / $budget mins allocated',
-                  style: context.texts.bodySmall,
-                ),
-                if (budget != null && budget > 0) ...[
-                  const SizedBox(height: Gap.s),
-                  LinearProgressIndicator(
-                    value: (used / budget).clamp(0, 1),
-                    minHeight: 8,
-                    borderRadius: BorderRadius.circular(99),
-                    backgroundColor: c.border,
-                    color: over ? c.warning : c.primary,
-                    semanticsLabel: '$used of $budget minutes',
-                  ),
-                  const SizedBox(height: Gap.xs),
-                  Text(
-                    over
-                        ? '${used - budget} mins over'
-                        : '${budget - used} mins remaining',
-                    textAlign: TextAlign.end,
-                    style: context.texts.bodySmall?.copyWith(
-                      color: over ? c.warning : null,
+                children: [
+                  AppCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Gap.xs,
+                      vertical: Gap.s,
+                    ),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < 7; i++)
+                          Expanded(
+                            child: _DayCell(
+                              day: days[i],
+                              selected: days[i] == selected,
+                              today: days[i] == data.today,
+                              busy: minutes[i] > 0,
+                              heavy: budget != null && minutes[i] > budget,
+                              onTap: () => setState(() => _picked = days[i]),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
+                  const SizedBox(height: Gap.card),
+                  AppCard(
+                    padding: const EdgeInsets.all(Gap.m),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            IconTile(
+                              Icons.schedule,
+                              color: over ? c.warning : c.accent,
+                              size: 36,
+                            ),
+                            const SizedBox(width: Gap.card),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Daily Time Budget',
+                                    style: context.texts.titleSmall,
+                                  ),
+                                  Text(
+                                    budget == null
+                                        ? '$used mins allocated'
+                                        : '$used / $budget mins allocated',
+                                    style: context.texts.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (budget != null && budget > 0) ...[
+                          const SizedBox(height: Gap.card),
+                          LinearProgressIndicator(
+                            value: (used / budget).clamp(0, 1),
+                            minHeight: 8,
+                            borderRadius: BorderRadius.circular(99),
+                            backgroundColor: c.border,
+                            color: over ? c.warning : c.primary,
+                            semanticsLabel: '$used of $budget minutes',
+                          ),
+                          const SizedBox(height: Gap.xs),
+                          Text(
+                            over
+                                ? '${used - budget} mins over'
+                                : '${budget - used} mins remaining',
+                            textAlign: TextAlign.end,
+                            style: context.texts.bodySmall?.copyWith(
+                              color: over ? c.warning : null,
+                            ),
+                          ),
+                        ],
+                        const Divider(height: Gap.l),
+                        Text(
+                          total == 0
+                              ? 'Nothing planned this week.'
+                              : 'About $total minutes this week.',
+                          style: context.texts.bodySmall,
+                        ),
+                        if (heavy > 0)
+                          Text(
+                            '${plural(heavy, 'day')} over your $budget '
+                            'minutes. Tap a step to lighten it.',
+                            style: context.texts.bodySmall?.copyWith(
+                              color: c.warning,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  SectionTitle(
+                    dayLabel(selected, data.today),
+                    count: items.isEmpty ? null : items.length,
+                  ),
+                  if (items.isEmpty)
+                    const AppCard(
+                      padding: EdgeInsets.all(Gap.m),
+                      child: Text('A free day. Rest counts too.'),
+                    )
+                  else
+                    GroupCard(children: [for (final item in items) _Row(item)]),
+                  const SectionTitle('Weekly check-in'),
+                  _checkIn(data, monday),
                 ],
-              ],
+              ),
             ),
-          ),
-          SectionTitle(dayLabel(selected, data.today)),
-          if (items.isEmpty) const Text('A free day. Rest counts too.'),
-          for (final item in items)
-            Padding(
-              padding: const EdgeInsets.only(bottom: Gap.s),
-              child: AppCard(child: _Row(item)),
-            ),
-          const SizedBox(height: Gap.m),
-          _checkIn(data, monday),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -148,7 +194,6 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Weekly check-in', style: context.texts.bodySmall),
           Text(
             'What blocked you this week?',
             style: context.texts.titleSmall,
@@ -156,7 +201,7 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
           const SizedBox(height: Gap.s),
           Wrap(
             spacing: Gap.s,
-            runSpacing: Gap.xs,
+            runSpacing: 0,
             children: [
               for (final reason in blockerReasons)
                 FilterChip(
@@ -187,18 +232,25 @@ class _DayCell extends StatelessWidget {
   const _DayCell({
     required this.day,
     required this.selected,
+    required this.today,
+    required this.busy,
     required this.heavy,
     required this.onTap,
   });
 
   final DateTime day;
   final bool selected;
+  final bool today;
+
+  /// Something is planned that takes time.
+  final bool busy;
   final bool heavy;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final ink = selected ? c.onPrimary : null;
     return Semantics(
       selected: selected,
       button: true,
@@ -209,13 +261,13 @@ class _DayCell extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 64),
+          constraints: const BoxConstraints(minHeight: 66),
           margin: const EdgeInsets.symmetric(horizontal: 2),
           padding: const EdgeInsets.symmetric(vertical: Gap.s),
           decoration: BoxDecoration(
-            color: selected ? c.primary.withValues(alpha: 0.14) : null,
+            color: selected ? c.primary : null,
             border: Border.all(
-              color: selected ? c.primary : Colors.transparent,
+              color: today && !selected ? c.primary : Colors.transparent,
             ),
             borderRadius: BorderRadius.circular(12),
           ),
@@ -225,12 +277,23 @@ class _DayCell extends StatelessWidget {
               children: [
                 Text(
                   weekdayNames[day.weekday - 1],
-                  style: context.texts.bodySmall,
+                  style: context.texts.bodySmall?.copyWith(color: ink),
                 ),
                 Text(
                   '${day.day}',
                   style: context.texts.titleMedium?.copyWith(
-                    color: heavy ? c.warning : null,
+                    color: ink ?? (heavy ? c.warning : null),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: !busy
+                        ? Colors.transparent
+                        : ink ?? (heavy ? c.warning : c.primary),
                   ),
                 ),
               ],
@@ -248,39 +311,47 @@ class _Row extends ConsumerWidget {
   final DayItem item;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Row(
-    children: [
-      ExcludeSemantics(
-        child: Icon(
-          goalIcon(item.goal),
-          color: areaColor(context.colors, item.goal.area),
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+    padding: const EdgeInsets.fromLTRB(Gap.card, Gap.s, Gap.xs, Gap.s),
+    child: Row(
+      children: [
+        ExcludeSemantics(
+          child: item.completed
+              ? IconTile(Icons.check, color: context.colors.primary, size: 36)
+              : IconTile(
+                  goalIcon(item.goal),
+                  color: areaColor(context.colors, item.goal.area),
+                  size: 36,
+                ),
         ),
-      ),
-      const SizedBox(width: Gap.card),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              item.action.title,
-              style: item.completed
-                  ? const TextStyle(decoration: TextDecoration.lineThrough)
-                  : null,
-              semanticsLabel: item.completed
-                  ? '${item.action.title}, done'
-                  : item.action.title,
-            ),
-            if (item.action.minutes != null)
+        const SizedBox(width: Gap.card),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                '${item.action.minutes} min',
+                item.action.title,
+                style: context.texts.titleSmall?.copyWith(
+                  color: item.completed ? context.colors.textMuted : null,
+                ),
+                semanticsLabel: item.completed
+                    ? '${item.action.title}, done'
+                    : item.action.title,
+              ),
+              Text(
+                [
+                  if (item.completed) 'Done',
+                  if (item.action.minutes != null) '${item.action.minutes} min',
+                  item.goal.title,
+                ].join(' · '),
                 style: context.texts.bodySmall,
               ),
-          ],
+            ],
+          ),
         ),
-      ),
       PopupMenuButton<String>(
         tooltip: 'Change ${item.action.title}',
-        icon: const Icon(Icons.more_horiz),
+        icon: Icon(Icons.more_vert, color: context.colors.textMuted),
         onSelected: (choice) async {
           switch (choice) {
             case 'move':
@@ -306,6 +377,7 @@ class _Row extends ConsumerWidget {
           const PopupMenuItem(value: 'open', child: Text('Open resolution')),
         ],
       ),
-    ],
+      ],
+    ),
   );
 }

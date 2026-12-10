@@ -11,12 +11,14 @@ import '../core/database/outbox.dart';
 import '../core/utils/dates.dart';
 import '../domain/schedule.dart';
 import '../domain/sprint.dart';
+import '../domain/vision.dart';
 import '../models/models.dart';
 import '../services/ai.dart';
 import '../services/goal_builder.dart';
 import '../services/notification_service.dart';
 import '../services/revenuecat_service.dart';
 import '../services/supabase_service.dart';
+import '../services/vision_photos.dart';
 
 final localStoreProvider = Provider<LocalStore>(
   (_) => throw UnimplementedError('override in main'),
@@ -122,6 +124,40 @@ class AppData {
 
   bool get canRecover =>
       isPro || recoveriesUsed < AppConfig.freeRecoveries;
+
+  /// The board opens once there has been a sprint to put on it.
+  bool get visionUnlocked => goals.any((g) => g.status != GoalStatus.later);
+
+  /// Running sprints first, then waiting ideas, then the rest.
+  List<Goal> get visionCards {
+    int rank(Goal g) => switch (g.status) {
+      GoalStatus.active => 0,
+      GoalStatus.later => 1,
+      GoalStatus.paused => 2,
+      GoalStatus.done => 3,
+    };
+    return goals.where((g) => g.hasVision).toList()
+      ..sort((a, b) => rank(a).compareTo(rank(b)));
+  }
+
+  /// What stops [goal] having [image] as its cover, if anything.
+  VisionResult? visionBlock(Goal goal, String image) {
+    final others = visionCards.where((g) => g.id != goal.id);
+    if (goal.status == GoalStatus.later &&
+        others.where((g) => g.status == GoalStatus.later).length >=
+            maxFutureCards) {
+      return VisionResult.backlogFull;
+    }
+    // A photo they already have stays theirs, whatever their plan is now.
+    if (!isPro &&
+        image != goal.visionImage &&
+        image.startsWith(photoPrefix) &&
+        others.where((g) => g.visionImage!.startsWith(photoPrefix)).length >=
+            freePhotoCards) {
+      return VisionResult.needsPro;
+    }
+    return null;
+  }
 
   Consistency get consistency =>
       Consistency(planner, measurements: measurements);
@@ -571,6 +607,8 @@ class AppController extends Notifier<AppData> {
     final settings = _store.read('settings');
     await _outbox.clear();
     await _store.clear();
+    // Their photos go with everything else.
+    await _photos.clear();
     if (settings != null) await _store.write('settings', settings);
   }
 
@@ -694,7 +732,15 @@ class AppController extends Notifier<AppData> {
   /// [replaceId] starts one that was saved for later.
   Future<Goal?> createGoal(GoalPlan plan, {String? replaceId}) async {
     if (!state.canAddGoal) return null;
-    final goal = _goalFrom(plan, replaceId ?? _uuid.v4(), GoalStatus.active);
+    final before = replaceId == null ? null : state.goal(replaceId);
+    final goal = _goalFrom(
+      plan,
+      replaceId ?? _uuid.v4(),
+      GoalStatus.active,
+    ).copyWith(
+      visionImage: before?.visionImage,
+      visionWhy: before?.visionWhy,
+    );
     final actions = [
       for (var i = 0; i < plan.actions.length; i++)
         _actionFrom(plan.actions[i], goal.id, i),
@@ -716,6 +762,55 @@ class AppController extends Notifier<AppData> {
     await _reschedule();
     _syncSoon();
     return goal;
+  }
+
+  // ------------------------------------------------------------ vision board
+
+  VisionPhotos get _photos => ref.read(visionPhotosProvider);
+
+  /// Puts a cover and a reason on a resolution.
+  Future<VisionResult> saveVision(
+    Goal goal, {
+    required String image,
+    required String why,
+  }) async {
+    final current = state.goal(goal.id) ?? goal;
+    final blocked = state.visionBlock(current, image);
+    if (blocked != null) return blocked;
+    await updateGoal(
+      current.copyWith(visionImage: image, visionWhy: _clip(why.trim(), 140)),
+    );
+    if (current.visionImage != image) {
+      await _photos.delete(current.visionImage);
+    }
+    return VisionResult.saved;
+  }
+
+  /// A card for something not started: it is saved for later.
+  Future<VisionResult> pinFutureIdea(
+    GoalPlan idea, {
+    required String image,
+    required String why,
+  }) async {
+    final goal = _goalFrom(idea, _uuid.v4(), GoalStatus.later);
+    final blocked = state.visionBlock(goal, image);
+    if (blocked != null) return blocked;
+    final pinned = goal.copyWith(
+      visionImage: image,
+      visionWhy: _clip(why.trim(), 140),
+    );
+    state = state.copyWith(goals: [...state.goals, pinned]);
+    await _persist();
+    await _queueGoal(pinned);
+    _syncSoon();
+    return VisionResult.saved;
+  }
+
+  /// Takes the card off the board. The resolution stays.
+  Future<void> removeVision(Goal goal) async {
+    final current = state.goal(goal.id) ?? goal;
+    await updateGoal(current.copyWith(visionImage: '', visionWhy: ''));
+    await _photos.delete(current.visionImage);
   }
 
   /// The weekly check-in's answer to "what got in the way?".
@@ -897,6 +992,7 @@ class AppController extends Notifier<AppData> {
           o.row['goal_id'] == goal.id,
     );
     await _queue('goals', goal.id, const {}, delete: true);
+    await _photos.delete(goal.visionImage);
     await _reschedule();
     _syncSoon();
   }

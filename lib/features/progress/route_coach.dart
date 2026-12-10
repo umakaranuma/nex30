@@ -25,19 +25,17 @@ class RouteCoach extends StatelessWidget {
         ? c.primary
         : c.warning;
 
-    Widget fact(String value, String label) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(value, style: context.texts.titleMedium),
-        Text(label, style: context.texts.bodySmall),
-      ],
+    final lines = routeVerdict(
+      data.planner,
+      data.measurements,
+      hurdles(data.logs.values, data.blockers, data.today),
     );
 
     return AppCard(
-      borderColor: tone,
+      borderColor: tone.withValues(alpha: 0.6),
       padding: const EdgeInsets.all(Gap.m),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(
             spacing: Gap.s,
@@ -45,42 +43,51 @@ class RouteCoach extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Icon(Icons.auto_awesome, color: tone, size: 18),
-              Text('ROUTE COACH', style: context.texts.titleSmall),
+              Text('Route Coach', style: context.texts.titleMedium),
               Pill(
                 pace == null
-                    ? 'JUST STARTED'
-                    : '${Pace.of(pace).label.toUpperCase()} • $pace% PACE',
+                    ? 'Just started'
+                    : '${Pace.of(pace).label} · $pace% pace',
                 color: tone,
               ),
             ],
           ),
           if (stats.trend.length > 1) ...[
             const SizedBox(height: Gap.card),
-            TrendChart(stats.trend, label: 'Pace over this sprint'),
+            TrendChart(stats.trend, height: 96, label: 'Pace over this sprint'),
           ],
-          const SizedBox(height: Gap.card),
-          Wrap(
-            spacing: Gap.l,
-            runSpacing: Gap.card,
-            children: [
-              fact(pace == null ? '–' : '$pace%', 'Pace'),
-              fact('${stats.met} of ${stats.due}', 'Days Met'),
-              fact('${stats.bounceBacks}', 'Bounce-Backs'),
-              fact(
-                stats.projected == null ? '–' : '${stats.projected}%',
-                'Projected Finish',
-              ),
-            ],
-          ),
-          const Divider(height: Gap.l),
-          Text(
-            routeVerdict(
-              data.planner,
-              data.measurements,
-              hurdles(data.logs.values, data.blockers, data.today),
+          const SizedBox(height: Gap.m),
+          StatRow([
+            Stat('${stats.met}/${stats.due}', 'days met'),
+            Stat('${stats.bounceBacks}', 'bounce-backs'),
+            Stat(
+              stats.projected == null ? '–' : '${stats.projected}%',
+              'projected',
+              color: tone,
             ),
-          ),
-          TextButton.icon(
+          ]),
+          const Divider(height: Gap.xl),
+          for (var i = 0; i < lines.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Gap.s),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    // The last line is the one thing to try.
+                    i == lines.length - 1
+                        ? Icons.lightbulb_outline
+                        : Icons.arrow_right,
+                    size: 18,
+                    color: i == lines.length - 1 ? c.warning : c.textMuted,
+                  ),
+                  const SizedBox(width: Gap.s),
+                  Expanded(child: Text(lines[i])),
+                ],
+              ),
+            ),
+          const SizedBox(height: Gap.xs),
+          OutlinedButton.icon(
             onPressed: () => context.push('/review'),
             icon: const Icon(Icons.tune),
             label: const Text('Review my week'),

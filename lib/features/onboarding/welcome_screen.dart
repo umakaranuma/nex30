@@ -347,7 +347,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         maxLength: 120,
         textCapitalization: TextCapitalization.sentences,
         decoration: InputDecoration(
-          hintText: 'Search resolutions or type your own...',
+          hintText: 'Search or type your own',
           prefixIcon: const Icon(Icons.search),
           counterText: '',
           suffixIcon: _own.text.isEmpty
@@ -380,7 +380,14 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               Padding(
                 padding: const EdgeInsets.only(right: Gap.s),
                 child: FilterChip(
-                  label: Text('${area.emoji}  ${area.label}'),
+                  avatar: _areas.contains(area)
+                      ? null
+                      : Icon(
+                          areaIcon(area),
+                          size: 18,
+                          color: areaColor(context.colors, area),
+                        ),
+                  label: Text(area.label),
                   selected: _areas.contains(area),
                   onSelected: (on) => setState(
                     () => on ? _areas.add(area) : _areas.remove(area),
@@ -408,7 +415,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       const SectionTitle('How much realistic daily time can you give?'),
       Wrap(
         spacing: Gap.s,
-        runSpacing: Gap.s,
+        runSpacing: 0,
         children: [
           for (final m in [..._times, null])
             ChoiceChip(
@@ -470,7 +477,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 
   Widget _chips(List<String> all, Set<String> chosen) => Wrap(
     spacing: Gap.s,
-    runSpacing: Gap.s,
+    runSpacing: 0,
     children: [
       for (final value in all)
         FilterChip(
@@ -578,7 +585,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   const SizedBox(height: Gap.xs),
                   Wrap(
                     spacing: Gap.s,
-                    runSpacing: Gap.xs,
+                    runSpacing: 0,
                     children: [
                       for (final m in _times)
                         ChoiceChip(

@@ -77,30 +77,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
   Widget _header(AppData data) {
     final name = data.email?.split('@').first;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Gap.m, Gap.card, Gap.s, Gap.s),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name == null || name.isEmpty ? 'Hey there' : 'Hey, $name',
-                  style: context.texts.bodySmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  'Today • ${DateFormat('MMM d, y').format(data.today)}',
-                  style: context.texts.titleLarge,
-                ),
-              ],
-            ),
-          ),
-          const ProfileButton(),
-        ],
-      ),
+    final hour = ref.read(clockProvider)().hour;
+    final greeting = hour < 12
+        ? 'Good morning'
+        : hour < 17
+        ? 'Good afternoon'
+        : 'Good evening';
+    return PageHeader(
+      overline: DateFormat('EEEE, d MMMM').format(data.today),
+      title: name == null || name.isEmpty ? greeting : '$greeting, $name',
     );
   }
 
@@ -116,6 +101,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         if (i.completed || i.skipped) i,
     ];
     final missed = planner.missedYesterday();
+    final limits = [
+      for (final goal in data.activeGoals)
+        if (goal.measure.hasDailyLimit) goal,
+    ];
 
     return [
       DailyProgress(items: items),
@@ -130,26 +119,34 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             plannedToday: items.any((i) => i.action.id == item.action.id),
           ),
         ),
+      if (open.isNotEmpty) SectionTitle('To do', count: open.length),
       for (final item in open)
         Padding(
           padding: const EdgeInsets.only(bottom: Gap.card),
           child: ActionCard(key: ValueKey(item.action.id), item: item),
         ),
-      for (final goal in data.activeGoals)
-        if (goal.measure.hasDailyLimit)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Gap.card),
-            child: LimitCard(goal: goal),
-          ),
+      if (limits.isNotEmpty) SectionTitle('Daily limits', count: limits.length),
+      for (final goal in limits)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Gap.card),
+          child: LimitCard(goal: goal),
+        ),
       if (closed.isNotEmpty) ...[
-        TextButton.icon(
-          onPressed: () => setState(() => _showDone = !_showDone),
-          icon: Icon(_showDone ? Icons.expand_less : Icons.expand_more),
-          label: Text('Completed and skipped (${closed.length})'),
+        SectionTitle(
+          'Completed',
+          count: closed.length,
+          trailing: TextButton(
+            onPressed: () => setState(() => _showDone = !_showDone),
+            child: Text(_showDone ? 'Hide' : 'Show'),
+          ),
         ),
         if (_showDone)
-          for (final item in closed)
-            DoneTile(key: ValueKey(item.action.id), item: item),
+          GroupCard(
+            children: [
+              for (final item in closed)
+                DoneTile(key: ValueKey(item.action.id), item: item),
+            ],
+          ),
       ],
       // Below the actions: they matter more than a setting.
       ..._reminderOffer(data),
@@ -174,31 +171,22 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     return [
       Padding(
         padding: const EdgeInsets.only(bottom: Gap.card),
-        child: AppCard(
-          borderColor: context.colors.accent,
-          padding: const EdgeInsets.all(Gap.m),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Your weekly review', style: context.texts.titleMedium),
-              const Text('Two minutes to keep or adjust next week.'),
-              const SizedBox(height: Gap.s),
-              Wrap(
-                spacing: Gap.s,
-                children: [
-                  FilledButton(
-                    style: compactButton,
-                    onPressed: () => context.push('/review'),
-                    child: const Text('Start review'),
-                  ),
-                  TextButton(
-                    onPressed: () => actions.dismiss(key),
-                    child: const Text('Not this week'),
-                  ),
-                ],
-              ),
-            ],
-          ),
+        child: NoticeCard(
+          icon: Icons.insights,
+          color: context.colors.accent,
+          title: 'Your weekly review',
+          message: 'Two minutes to keep or adjust next week.',
+          actions: [
+            FilledButton(
+              style: compactButton,
+              onPressed: () => context.push('/review'),
+              child: const Text('Start review'),
+            ),
+            TextButton(
+              onPressed: () => actions.dismiss(key),
+              child: const Text('Not this week'),
+            ),
+          ],
         ),
       ),
     ];
@@ -223,50 +211,41 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     return [
       Padding(
         padding: const EdgeInsets.only(bottom: Gap.card),
-        child: AppCard(
-          borderColor: context.colors.warning,
-          padding: const EdgeInsets.all(Gap.m),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Welcome back', style: context.texts.titleMedium),
-              Text('Ready to pick up "${quiet.title}" again?'),
-              const SizedBox(height: Gap.s),
-              Wrap(
-                spacing: Gap.s,
-                children: [
-                  FilledButton(
-                    style: compactButton,
-                    onPressed: () async {
-                      // Bring it to today if it was not already there.
-                      if (!items.any((i) => i.goal.id == quiet.id)) {
-                        await actions.move(
-                          action,
-                          from: addDays(data.today, -1),
-                          to: data.today,
-                        );
-                      }
-                      await actions.dismiss(key);
-                    },
-                    child: const Text('Continue today'),
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      await actions.dismiss(key);
-                      if (mounted) {
-                        await showAdjustSheet(
-                          context,
-                          action,
-                          mode: AdviceMode.resume,
-                        );
-                      }
-                    },
-                    child: const Text('Make this easier'),
-                  ),
-                ],
-              ),
-            ],
-          ),
+        child: NoticeCard(
+          icon: Icons.waving_hand_outlined,
+          color: context.colors.warning,
+          title: 'Welcome back',
+          message: 'Ready to pick up "${quiet.title}" again?',
+          actions: [
+            FilledButton(
+              style: compactButton,
+              onPressed: () async {
+                // Bring it to today if it was not already there.
+                if (!items.any((i) => i.goal.id == quiet.id)) {
+                  await actions.move(
+                    action,
+                    from: addDays(data.today, -1),
+                    to: data.today,
+                  );
+                }
+                await actions.dismiss(key);
+              },
+              child: const Text('Continue today'),
+            ),
+            TextButton(
+              onPressed: () async {
+                await actions.dismiss(key);
+                if (mounted) {
+                  await showAdjustSheet(
+                    context,
+                    action,
+                    mode: AdviceMode.resume,
+                  );
+                }
+              },
+              child: const Text('Make this easier'),
+            ),
+          ],
         ),
       ),
     ];
@@ -280,44 +259,34 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     }
     return [
       Padding(
-        padding: const EdgeInsets.only(bottom: Gap.card),
-        child: AppCard(
-          padding: const EdgeInsets.all(Gap.m),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('One reminder a day?', style: context.texts.titleSmall),
-              Text(
-                'A short morning overview. You can change it in settings.',
-                style: context.texts.bodySmall,
-              ),
-              Wrap(
-                spacing: Gap.s,
-                children: [
-                  TextButton(
-                    onPressed: () async {
-                      final allowed = await ref
-                          .read(notificationProvider)
-                          .requestPermission();
-                      if (allowed) await actions.setOverviewTime('08:00');
-                      await actions.dismiss('reminder-offer');
-                      if (!allowed && mounted) {
-                        showMessage(
-                          context,
-                          'Notifications are turned off for this app.',
-                        );
-                      }
-                    },
-                    child: const Text('Remind me at 8:00'),
-                  ),
-                  TextButton(
-                    onPressed: () => actions.dismiss('reminder-offer'),
-                    child: const Text('No thanks'),
-                  ),
-                ],
-              ),
-            ],
-          ),
+        padding: const EdgeInsets.only(top: Gap.card),
+        child: NoticeCard(
+          icon: Icons.notifications_outlined,
+          color: context.colors.primary,
+          title: 'One reminder a day?',
+          detail: 'A short morning overview. You can change it in settings.',
+          actions: [
+            TextButton(
+              onPressed: () async {
+                final allowed = await ref
+                    .read(notificationProvider)
+                    .requestPermission();
+                if (allowed) await actions.setOverviewTime('08:00');
+                await actions.dismiss('reminder-offer');
+                if (!allowed && mounted) {
+                  showMessage(
+                    context,
+                    'Notifications are turned off for this app.',
+                  );
+                }
+              },
+              child: const Text('Remind me at 8:00'),
+            ),
+            TextButton(
+              onPressed: () => actions.dismiss('reminder-offer'),
+              child: const Text('No thanks'),
+            ),
+          ],
         ),
       ),
     ];
@@ -339,64 +308,47 @@ class _RecoverCard extends ConsumerWidget {
     final amount =
         item.goal.kind == GoalKind.target &&
         item.action.type == TrackingType.targetNumber;
-    return AppCard(
-      borderColor: context.colors.warning,
-      padding: const EdgeInsets.all(Gap.m),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Recover yesterday',
-            style: context.texts.titleSmall?.copyWith(
-              color: context.colors.warning,
-            ),
+    return NoticeCard(
+      icon: Icons.history,
+      color: context.colors.warning,
+      title: 'Recover yesterday',
+      message: item.action.title,
+      detail: data.isPro
+          ? item.goal.title
+          : '${item.goal.title} · '
+                '${data.canRecover ? '1 free recovery this month' : 'Free recovery used this month'}',
+      actions: [
+        if (!amount)
+          FilledButton(
+            style: compactButton,
+            onPressed: () async {
+              if (!await actions.recover(item.action, item.date) &&
+                  context.mounted) {
+                context.push('/paywall');
+              }
+            },
+            child: Text(data.canRecover ? 'Recover' : 'Recover with Pro'),
           ),
-          Text(item.action.title, style: context.texts.titleSmall),
-          Text(
-            data.isPro
-                ? item.goal.title
-                : '${item.goal.title} · '
-                      '${data.canRecover ? '1 free recovery this month' : 'Free recovery used this month'}',
-            style: context.texts.bodySmall,
+        TextButton(
+          onPressed: () async {
+            if (amount) {
+              openGoal(context, item.goal.id);
+            } else {
+              await actions.toggleDone(item.action, date: item.date);
+            }
+          },
+          child: const Text('I did it yesterday'),
+        ),
+        if (!plannedToday)
+          TextButton(
+            onPressed: () => showMoveSheet(context, ref, item),
+            child: const Text('Move'),
           ),
-          const SizedBox(height: Gap.s),
-          Wrap(
-            spacing: Gap.xs,
-            children: [
-              if (!amount)
-                FilledButton(
-                  style: compactButton,
-                  onPressed: () async {
-                    if (!await actions.recover(item.action, item.date) &&
-                        context.mounted) {
-                      context.push('/paywall');
-                    }
-                  },
-                  child: Text(data.canRecover ? 'Recover' : 'Recover with Pro'),
-                ),
-              TextButton(
-                onPressed: () async {
-                  if (amount) {
-                    openGoal(context, item.goal.id);
-                  } else {
-                    await actions.toggleDone(item.action, date: item.date);
-                  }
-                },
-                child: const Text('I did it yesterday'),
-              ),
-              if (!plannedToday)
-                TextButton(
-                  onPressed: () => showMoveSheet(context, ref, item),
-                  child: const Text('Move'),
-                ),
-              TextButton(
-                onPressed: () => showSkipSheet(context, ref, item),
-                child: const Text('Skip'),
-              ),
-            ],
-          ),
-        ],
-      ),
+        TextButton(
+          onPressed: () => showSkipSheet(context, ref, item),
+          child: const Text('Skip'),
+        ),
+      ],
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/labels.dart';
+import '../../core/widgets/ui.dart';
 import '../../domain/review.dart';
 import '../../models/models.dart';
 import '../../state/app_controller.dart';
@@ -24,23 +25,33 @@ class ResolutionProgress extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _Answer(
+          Icons.checklist,
           'Following my plan',
           followingPlan(planner, goal, reviewWeek(data.today)),
         ),
+        const Divider(height: Gap.l),
         _Answer(
+          Icons.trending_up,
           'Getting closer',
           closerToResult(planner, goal, data.measurementsOf(goal.id)),
         ),
+        const Divider(height: Gap.l),
         _Answer(
+          Icons.tune,
           'Plan check',
           planPattern(planner, goal) ?? 'No change suggested.',
         ),
-        if (data.showStreaks && goal.kind == GoalKind.routine)
-          Text(
+        if (data.showStreaks &&
+            goal.kind == GoalKind.routine &&
+            planner.activeWeeks(goal) > 0) ...[
+          const SizedBox(height: Gap.card),
+          Pill(
             '${plural(planner.activeWeeks(goal), 'week')} in a row with '
             'activity',
-            style: context.texts.bodySmall,
+            color: context.colors.warning,
+            icon: Icons.local_fire_department,
           ),
+        ],
         if (log != null && goal.isActive)
           TextButton.icon(
             onPressed: () => logMeasurement(context, ref, goal),
@@ -53,20 +64,27 @@ class ResolutionProgress extends ConsumerWidget {
 }
 
 class _Answer extends StatelessWidget {
-  const _Answer(this.question, this.answer);
+  const _Answer(this.icon, this.question, this.answer);
 
+  final IconData icon;
   final String question;
   final String answer;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: Gap.s),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(question, style: context.texts.bodySmall),
-        Text(answer),
-      ],
-    ),
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(icon, size: 18, color: context.colors.textMuted),
+      const SizedBox(width: Gap.card),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(question, style: context.texts.bodySmall),
+            Text(answer),
+          ],
+        ),
+      ),
+    ],
   );
 }

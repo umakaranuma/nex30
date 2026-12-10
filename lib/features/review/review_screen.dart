@@ -234,10 +234,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '${goalEmoji(g)}  ${g.title}',
-                    style: context.texts.titleSmall,
-                  ),
+                  _goalName(g),
+                  const SizedBox(height: Gap.s),
                   Text(followingPlan(planner, g, start)),
                   Text(
                     closerToResult(planner, g, data.measurementsOf(g.id)),
@@ -256,10 +254,27 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     ];
   }
 
+  Widget _goalName(Goal g) => Row(
+    children: [
+      ExcludeSemantics(
+        child: IconTile(
+          goalIcon(g),
+          color: areaColor(context.colors, g.area),
+          size: 32,
+        ),
+      ),
+      const SizedBox(width: Gap.card),
+      Expanded(child: Text(g.title, style: context.texts.titleSmall)),
+    ],
+  );
+
   List<Widget> _feel(AppData data) => [
     Text('Skip any you like.', style: context.texts.bodySmall),
     for (final g in data.activeGoals) ...[
-      SectionTitle('${goalEmoji(g)}  ${g.title}'),
+      Padding(
+        padding: const EdgeInsets.only(top: Gap.l, bottom: Gap.card),
+        child: _goalName(g),
+      ),
       Wrap(
         spacing: Gap.s,
         children: [

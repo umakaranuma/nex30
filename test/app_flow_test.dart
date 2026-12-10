@@ -98,7 +98,7 @@ void main() {
       // No sign-in wall: it starts by getting to know the person.
       expect(find.text('What are your 2027 resolutions?'), findsOneWidget);
       for (final area in ['Digital balance', 'Learning', 'Money']) {
-        await tap(find.textContaining(area));
+        await tap(find.widgetWithText(FilterChip, area));
       }
       await tap(find.text('Reduce phone screen time'));
       await tap(find.text('Improve my English'));
@@ -133,9 +133,10 @@ void main() {
       await tap(find.text('Start this plan'));
 
       // Straight to the day, with progress and the time budget.
-      expect(find.text('Today • Jan 4, 2027'), findsOneWidget);
-      expect(find.text('Daily Progress'), findsOneWidget);
-      expect(find.textContaining('/ 20 mins'), findsOneWidget);
+      expect(find.text('MONDAY, 4 JANUARY'), findsOneWidget);
+      expect(find.text('Good morning'), findsOneWidget);
+      expect(find.text('minutes today'), findsOneWidget);
+      expect(find.textContaining('/20'), findsOneWidget);
 
       // Busy day: the smaller step is recorded as exactly that.
       await tap(find.byTooltip('More for Phone-free meal'));
@@ -157,7 +158,6 @@ void main() {
 
       // The one saved for later gets its plan when they are ready.
       await tap(find.text('Goals'));
-      await tap(find.text('Saved'));
       await tap(find.text('Manage my money'));
       await tap(find.text('Make my plan'));
       await tap(find.text('Save more'));
@@ -173,7 +173,6 @@ void main() {
 
       // A fourth resolution meets the free limit.
       await tap(find.text('Goals'));
-      await tap(find.text('Active'));
       await tap(find.text('Add'));
       await tap(find.text('Take care of my appearance'));
       expect(find.text('Start 7-Day Free Trial'), findsOneWidget);
