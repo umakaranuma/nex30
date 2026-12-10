@@ -168,7 +168,7 @@ void main() {
 
       await tap(find.text('Week'));
       expect(find.textContaining('this week.'), findsOneWidget);
-      expect(find.text('Daily Time Budget'), findsOneWidget);
+      expect(find.text('Time planned for this day'), findsOneWidget);
       await tap(find.text('No time'));
 
       // A fourth resolution meets the free limit.

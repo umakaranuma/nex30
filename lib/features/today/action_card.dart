@@ -119,34 +119,15 @@ class _ActionCardState extends ConsumerState<ActionCard> {
     final controls = _Controls(item: item);
 
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(14, 14, Gap.s, 14),
+      padding: const EdgeInsets.all(Gap.m),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           header,
           const SizedBox(height: Gap.card),
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: MediaQuery.textScalerOf(context).scale(10) <= 12
-                ? Row(
-                    children: [
-                      Expanded(child: progress),
-                      const SizedBox(width: Gap.s),
-                      controls,
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      progress,
-                      const SizedBox(height: Gap.s),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: controls,
-                      ),
-                    ],
-                  ),
-          ),
+          progress,
+          const SizedBox(height: Gap.card),
+          Align(alignment: Alignment.centerRight, child: controls),
           if (steps) ...[
             const Divider(height: Gap.l),
             InkWell(
@@ -320,38 +301,53 @@ class _ControlsState extends ConsumerState<_Controls> {
     final a = item.action;
     final started = ref.watch(appProvider.select((d) => d.timers[a.id]));
 
-    final addButton = SquareButton(
-      tooltip: 'Add amount: ${a.title}',
-      icon: Icons.add,
-      onPressed: _add,
+    final addButton = Tooltip(
+      message: 'Add amount: ${a.title}',
+      child: FilledButton.tonalIcon(
+        onPressed: _add,
+        icon: const Icon(Icons.add),
+        label: const Text('Add amount'),
+      ),
     );
     if (_addsAmount(item)) return addButton;
     if (a.type == TrackingType.duration) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
+      return Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: Gap.s,
+        runSpacing: Gap.s,
         children: [
           ValueBox(_clock(started)),
-          const SizedBox(width: Gap.s),
-          SquareButton(
-            tooltip: started == null ? 'Start ${a.title}' : 'Stop ${a.title}',
-            icon: started == null ? Icons.play_arrow : Icons.stop,
-            filled: true,
-            onPressed: _timer,
+          Tooltip(
+            message: started == null ? 'Start ${a.title}' : 'Stop ${a.title}',
+            child: FilledButton.icon(
+              onPressed: _timer,
+              icon: Icon(started == null ? Icons.play_arrow : Icons.stop),
+              label: Text(started == null ? 'Start timer' : 'Stop timer'),
+            ),
           ),
         ],
       );
     }
-    final done = SquareButton(
-      tooltip: item.goal.kind == GoalKind.project
+    final done = Tooltip(
+      message: item.goal.kind == GoalKind.project
           ? 'Complete task: ${a.title}'
           : 'Done: ${a.title}',
-      icon: Icons.check,
-      onPressed: _done,
+      child: FilledButton.icon(
+        onPressed: _done,
+        icon: const Icon(Icons.check),
+        label: Text(
+          item.goal.kind == GoalKind.project ? 'Complete task' : 'Mark done',
+        ),
+      ),
     );
     if (a.type != TrackingType.targetNumber) return done;
     final value = item.log?.value ?? 0;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Gap.s,
+      runSpacing: Gap.s,
       children: [
         // Counting up by ones only makes sense for small numbers.
         if (a.target > 20)
@@ -363,7 +359,6 @@ class _ControlsState extends ConsumerState<_Controls> {
             onLess: value > 0 ? () => _step(-1) : null,
             onMore: () => _step(1),
           ),
-        const SizedBox(width: Gap.s),
         done,
       ],
     );
@@ -414,84 +409,84 @@ class DoneTile extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, Gap.s, Gap.xs, Gap.s),
       child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  item.skipped
-                      ? Icons.remove_circle_outline
-                      : small
-                      ? Icons.check_circle_outline
-                      : Icons.check_circle,
-                  color: item.skipped ? c.textMuted : c.primary,
-                  semanticLabel: item.skipped
-                      ? 'Skipped'
-                      : small
-                      ? 'Small step done'
-                      : 'Done',
-                ),
-                const SizedBox(width: Gap.card),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(item.action.title, style: context.texts.titleSmall),
-                      Text(
-                        logSummary(item.action, item.log, item.goal.kind),
-                        style: context.texts.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                if (_addsAmount(item))
-                  IconButton(
-                    tooltip: 'Add more',
-                    icon: const Icon(Icons.add),
-                    onPressed: () async {
-                      final amount = await askAmount(
-                        context,
-                        title: 'Add amount',
-                        unit: item.goal.unit,
-                      );
-                      if (amount != null) {
-                        await actions.addAmount(
-                          item.action,
-                          amount,
-                          date: item.date,
-                        );
-                      }
-                    },
-                  ),
-                IconButton(
-                  tooltip: 'Undo ${item.action.title}',
-                  icon: const Icon(Icons.undo),
-                  onPressed: () => actions.clear(item.action, date: item.date),
-                ),
-              ],
-            ),
-            if (small)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => timed
-                      ? actions.toggleTimer(item.action)
-                      : actions.toggleDone(item.action, date: item.date),
-                  child: Text(
-                    !timed
-                        ? 'Did the full action'
-                        : ref.watch(
-                            appProvider.select(
-                              (d) => d.timers.containsKey(item.action.id),
-                            ),
-                          )
-                        ? 'Stop timer'
-                        : 'Continue',
-                  ),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                item.skipped
+                    ? Icons.remove_circle_outline
+                    : small
+                    ? Icons.check_circle_outline
+                    : Icons.check_circle,
+                color: item.skipped ? c.textMuted : c.primary,
+                semanticLabel: item.skipped
+                    ? 'Skipped'
+                    : small
+                    ? 'Small step done'
+                    : 'Done',
+              ),
+              const SizedBox(width: Gap.card),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.action.title, style: context.texts.titleSmall),
+                    Text(
+                      logSummary(item.action, item.log, item.goal.kind),
+                      style: context.texts.bodySmall,
+                    ),
+                  ],
                 ),
               ),
-          ],
-        ),
+              if (_addsAmount(item))
+                IconButton(
+                  tooltip: 'Add more',
+                  icon: const Icon(Icons.add),
+                  onPressed: () async {
+                    final amount = await askAmount(
+                      context,
+                      title: 'Add amount',
+                      unit: item.goal.unit,
+                    );
+                    if (amount != null) {
+                      await actions.addAmount(
+                        item.action,
+                        amount,
+                        date: item.date,
+                      );
+                    }
+                  },
+                ),
+              IconButton(
+                tooltip: 'Undo ${item.action.title}',
+                icon: const Icon(Icons.undo),
+                onPressed: () => actions.clear(item.action, date: item.date),
+              ),
+            ],
+          ),
+          if (small)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => timed
+                    ? actions.toggleTimer(item.action)
+                    : actions.toggleDone(item.action, date: item.date),
+                child: Text(
+                  !timed
+                      ? 'Did the full action'
+                      : ref.watch(
+                          appProvider.select(
+                            (d) => d.timers.containsKey(item.action.id),
+                          ),
+                        )
+                      ? 'Stop timer'
+                      : 'Continue',
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

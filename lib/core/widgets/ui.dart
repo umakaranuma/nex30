@@ -12,7 +12,7 @@ class AppCard extends StatelessWidget {
     required this.child,
     this.onTap,
     this.borderColor,
-    this.padding = const EdgeInsets.all(Gap.card),
+    this.padding = const EdgeInsets.all(Gap.m),
   });
 
   final Widget child;
@@ -36,6 +36,21 @@ class AppCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Keeps content readable on tablets while phones use the full available width.
+class PageWidth extends StatelessWidget {
+  const PageWidth({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: Gap.pageWidth),
+      child: child,
+    ),
+  );
 }
 
 IconData areaIcon(LifeArea area) => switch (area) {
@@ -87,36 +102,39 @@ class PageHeader extends StatelessWidget {
   final String? overline;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(Gap.m, Gap.card, Gap.card, Gap.s),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (overline != null)
-                Text(
-                  overline!.toUpperCase(),
-                  semanticsLabel: overline,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.texts.labelMedium?.copyWith(
-                    color: context.colors.primary,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
+  Widget build(BuildContext context) => PageWidth(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(Gap.m, Gap.l, Gap.m, Gap.card),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (overline != null)
+                  Text(
+                    overline!.toUpperCase(),
+                    semanticsLabel: overline,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.texts.labelMedium?.copyWith(
+                      color: context.colors.primary,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                    ),
                   ),
+                if (overline != null) const SizedBox(height: Gap.xs),
+                Semantics(
+                  header: true,
+                  child: Text(title, style: context.texts.headlineSmall),
                 ),
-              Semantics(
-                header: true,
-                child: Text(title, style: context.texts.headlineSmall),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(width: Gap.s),
-        const ProfileButton(),
-      ],
+          const SizedBox(width: Gap.s),
+          const ProfileButton(),
+        ],
+      ),
     ),
   );
 }
@@ -172,7 +190,11 @@ class Stat extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        Text(label, textAlign: TextAlign.center, style: context.texts.bodySmall),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: context.texts.bodySmall,
+        ),
       ],
     ),
   );
@@ -190,7 +212,8 @@ class StatRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < stats.length; i++) ...[
-          if (i > 0) VerticalDivider(width: Gap.m, color: context.colors.border),
+          if (i > 0)
+            VerticalDivider(width: Gap.m, color: context.colors.border),
           Expanded(child: stats[i]),
         ],
       ],
@@ -232,22 +255,22 @@ class NoticeCard extends StatelessWidget {
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(Gap.m),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ExcludeSemantics(
-                  child: IconTile(icon, color: color, size: 36),
-                ),
+                ExcludeSemantics(child: IconTile(icon, color: color, size: 36)),
                 const SizedBox(width: Gap.card),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: context.texts.titleSmall),
+                      Text(title, style: context.texts.titleMedium),
+                      if (message != null || detail != null)
+                        const SizedBox(height: Gap.xs),
                       if (message != null)
                         Text(message!, style: context.texts.bodyMedium),
                       if (detail != null)
@@ -260,7 +283,7 @@ class NoticeCard extends StatelessWidget {
               ],
             ),
             if (actions.isNotEmpty) ...[
-              const SizedBox(height: Gap.s),
+              const SizedBox(height: Gap.card),
               Wrap(
                 alignment: WrapAlignment.end,
                 spacing: Gap.xs,

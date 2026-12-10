@@ -111,172 +111,181 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
       appBar: AppBar(leading: const CloseButton()),
       // Pinned, so the price terms and button are visible on any screen size.
       bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.m, Gap.xs),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!Env.isDemo &&
-                  !isPro &&
-                  !ref.watch(appProvider.select((d) => d.signedIn)))
-                PrimaryButton(
-                  label: 'Create an account to subscribe',
-                  onPressed: () => context.push('/register?next=paywall'),
-                )
-              else if (!isPro && plan != null) ...[
-                PrimaryButton(
-                  label: plan.trialDays > 0
-                      ? 'Start ${plan.trialDays}-Day Free Trial'
-                      : 'Subscribe',
-                  busy: _busy,
-                  onPressed: () => _buy(plan),
-                ),
-                const SizedBox(height: Gap.s),
-                Text(
-                  '${plan.trialDays > 0 ? 'Free for ${plan.trialDays} days, then ' : ''}'
-                  '${plan.priceString} per ${plan.cycle}. Renews automatically '
-                  'until cancelled in your store account.',
-                  textAlign: TextAlign.center,
-                  style: context.texts.bodySmall,
-                ),
-              ],
-              Wrap(
-                alignment: WrapAlignment.center,
+        child: Align(
+          alignment: Alignment.topCenter,
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: Gap.pageWidth),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.m, Gap.xs),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextButton(
-                    onPressed: _busy ? null : _restore,
-                    child: const Text('Restore Purchases'),
+                  if (!Env.isDemo &&
+                      !isPro &&
+                      !ref.watch(appProvider.select((d) => d.signedIn)))
+                    PrimaryButton(
+                      label: 'Create an account to subscribe',
+                      onPressed: () => context.push('/register?next=paywall'),
+                    )
+                  else if (!isPro && plan != null) ...[
+                    PrimaryButton(
+                      label: plan.trialDays > 0
+                          ? 'Start ${plan.trialDays}-Day Free Trial'
+                          : 'Subscribe',
+                      busy: _busy,
+                      onPressed: () => _buy(plan),
+                    ),
+                    const SizedBox(height: Gap.s),
+                    Text(
+                      '${plan.trialDays > 0 ? 'Free for ${plan.trialDays} days, then ' : ''}'
+                      '${plan.priceString} per ${plan.cycle}. Renews automatically '
+                      'until cancelled in your store account.',
+                      textAlign: TextAlign.center,
+                      style: context.texts.bodySmall,
+                    ),
+                  ],
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    children: [
+                      TextButton(
+                        onPressed: _busy ? null : _restore,
+                        child: const Text('Restore Purchases'),
+                      ),
+                      if (Env.termsUrl.isNotEmpty)
+                        TextButton(
+                          onPressed: () => launchUrl(Uri.parse(Env.termsUrl)),
+                          child: const Text('Terms'),
+                        ),
+                      if (Env.privacyUrl.isNotEmpty)
+                        TextButton(
+                          onPressed: () => launchUrl(Uri.parse(Env.privacyUrl)),
+                          child: const Text('Privacy'),
+                        ),
+                    ],
                   ),
-                  if (Env.termsUrl.isNotEmpty)
-                    TextButton(
-                      onPressed: () => launchUrl(Uri.parse(Env.termsUrl)),
-                      child: const Text('Terms'),
-                    ),
-                  if (Env.privacyUrl.isNotEmpty)
-                    TextButton(
-                      onPressed: () => launchUrl(Uri.parse(Env.privacyUrl)),
-                      child: const Text('Privacy'),
-                    ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.all(Gap.m),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(Gap.m),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(Gap.radius),
-                border: Border.all(color: c.border),
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    c.accent.withValues(alpha: 0.22),
-                    const Color(0xFF8B5CF6).withValues(alpha: 0.10),
-                    c.card,
+        child: PageWidth(
+          child: ListView(
+            padding: const EdgeInsets.all(Gap.m),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(Gap.m),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(Gap.radius),
+                  border: Border.all(color: c.border),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      c.accent.withValues(alpha: 0.22),
+                      const Color(0xFF8B5CF6).withValues(alpha: 0.10),
+                      c.card,
+                    ],
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Icon(Icons.workspace_premium, size: 40, color: c.accent),
+                    const SizedBox(height: Gap.s),
+                    Text(
+                      '${AppConfig.appName.toUpperCase()} PRO',
+                      style: context.texts.headlineSmall?.copyWith(
+                        color: c.primary,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: Gap.s),
+                    Text(
+                      'More resolutions and more planning help. Everything you '
+                      'already use stays free.',
+                      textAlign: TextAlign.center,
+                      style: context.texts.bodySmall,
+                    ),
+                    const SizedBox(height: Gap.m),
+                    for (final feature in const [
+                      'Unlimited active resolutions',
+                      '${AppConfig.proAiMonthly} AI requests a month: plans, '
+                          'easier steps and weekly reviews',
+                      '12 weeks of progress history',
+                      'Your own photos on every vision card, and a shareable '
+                          'board',
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(
+                          children: [
+                            Icon(Icons.check, size: 18, color: c.primary),
+                            const SizedBox(width: Gap.s),
+                            Expanded(child: Text(feature)),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),
-              child: Column(
-                children: [
-                  Icon(Icons.workspace_premium, size: 40, color: c.accent),
-                  const SizedBox(height: Gap.s),
-                  Text(
-                    '${AppConfig.appName.toUpperCase()} PRO',
-                    style: context.texts.headlineSmall?.copyWith(
-                      color: c.primary,
-                      fontWeight: FontWeight.w800,
-                    ),
+              const SizedBox(height: Gap.m),
+              if (isPro)
+                const AppCard(child: Text('You already have Pro. Thank you!'))
+              else if (plans == null)
+                const Center(child: CircularProgressIndicator())
+              else if (plan == null)
+                AppCard(
+                  onTap: _load,
+                  child: const Text(
+                    'Plans are unavailable right now. Tap to try again.',
                   ),
-                  const SizedBox(height: Gap.s),
-                  Text(
-                    'More resolutions and more planning help. Everything you '
-                    'already use stays free.',
-                    textAlign: TextAlign.center,
-                    style: context.texts.bodySmall,
-                  ),
-                  const SizedBox(height: Gap.m),
-                  for (final feature in const [
-                    'Unlimited active resolutions',
-                    '${AppConfig.proAiMonthly} AI requests a month: plans, '
-                        'easier steps and weekly reviews',
-                    '12 weeks of progress history',
-                    'Your own photos on every vision card, and a shareable '
-                        'board',
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: Row(
-                        children: [
-                          Icon(Icons.check, size: 18, color: c.primary),
-                          const SizedBox(width: Gap.s),
-                          Expanded(child: Text(feature)),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: Gap.m),
-            if (isPro)
-              const AppCard(child: Text('You already have Pro. Thank you!'))
-            else if (plans == null)
-              const Center(child: CircularProgressIndicator())
-            else if (plan == null)
-              AppCard(
-                onTap: _load,
-                child: const Text(
-                  'Plans are unavailable right now. Tap to try again.',
-                ),
-              )
-            else ...[
-              for (final p in plans)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: Gap.card),
-                  child: Semantics(
-                    selected: p == plan,
-                    button: true,
-                    child: AppCard(
-                      borderColor: p == plan ? c.primary : null,
-                      onTap: () => setState(() => _selected = p.kind),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(p.title, style: context.texts.bodySmall),
-                                Text.rich(
-                                  TextSpan(
-                                    text: p.priceString,
-                                    style: context.texts.titleLarge,
-                                    children: [
-                                      TextSpan(
-                                        text: ' / ${p.period}',
-                                        style: context.texts.bodySmall,
-                                      ),
-                                    ],
+                )
+              else ...[
+                for (final p in plans)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Gap.card),
+                    child: Semantics(
+                      selected: p == plan,
+                      button: true,
+                      child: AppCard(
+                        borderColor: p == plan ? c.primary : null,
+                        onTap: () => setState(() => _selected = p.kind),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(p.title, style: context.texts.bodySmall),
+                                  Text.rich(
+                                    TextSpan(
+                                      text: p.priceString,
+                                      style: context.texts.titleLarge,
+                                      children: [
+                                        TextSpan(
+                                          text: ' / ${p.period}',
+                                          style: context.texts.bodySmall,
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          if (p.kind == PlanKind.annual && _saving(plans) > 0)
-                            Pill('Save ${_saving(plans)}%', color: c.primary),
-                        ],
+                            if (p.kind == PlanKind.annual && _saving(plans) > 0)
+                              Pill('Save ${_saving(plans)}%', color: c.primary),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

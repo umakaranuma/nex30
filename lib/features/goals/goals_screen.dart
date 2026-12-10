@@ -51,36 +51,38 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               title: _vision ? 'Vision Board' : 'Goals',
             ),
             Expanded(
-              child: ListView(
-                // Each view keeps its own scroll position.
-                key: ValueKey(_vision),
-                padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.m, 96),
-                children: [
-                  SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    style: SegmentedButton.styleFrom(
-                      selectedBackgroundColor: c.primary,
-                      selectedForegroundColor: c.onPrimary,
-                    ),
-                    segments: const [
-                      ButtonSegment(
-                        value: false,
-                        label: Text('Active Sprints'),
+              child: PageWidth(
+                child: ListView(
+                  // Each view keeps its own scroll position.
+                  key: ValueKey(_vision),
+                  padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.m, 96),
+                  children: [
+                    SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      style: SegmentedButton.styleFrom(
+                        selectedBackgroundColor: c.primary,
+                        selectedForegroundColor: c.onPrimary,
                       ),
-                      ButtonSegment(value: true, label: Text('Vision Board')),
+                      segments: const [
+                        ButtonSegment(
+                          value: false,
+                          label: Text('Active Sprints'),
+                        ),
+                        ButtonSegment(value: true, label: Text('Vision Board')),
+                      ],
+                      selected: {_vision},
+                      onSelectionChanged: (s) =>
+                          setState(() => _vision = s.single),
+                    ),
+                    const SizedBox(height: Gap.m),
+                    if (_vision)
+                      VisionBoard(year: year)
+                    else ...[
+                      ..._active(data),
+                      ..._later(data),
                     ],
-                    selected: {_vision},
-                    onSelectionChanged: (s) =>
-                        setState(() => _vision = s.single),
-                  ),
-                  const SizedBox(height: Gap.m),
-                  if (_vision)
-                    VisionBoard(year: year)
-                  else ...[
-                    ..._active(data),
-                    ..._later(data),
                   ],
-                ],
+                ),
               ),
             ),
           ],
@@ -93,12 +95,12 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
     NoticeCard(
       icon: Icons.auto_awesome,
       color: context.colors.primary,
-      title: 'AI Magic Goal Breakdown',
-      detail: 'Write what you want in plain words and get small daily steps.',
+      title: 'Build a plan with AI',
+      detail: 'Describe any goal. Get a starting plan you can edit.',
       onTap: () => context.push('/add'),
     ),
     SectionTitle(
-      'Active $sprintLength-Day Sprints',
+      'In progress',
       count: data.activeGoals.isEmpty ? null : data.activeGoals.length,
     ),
     if (data.activeGoals.isEmpty)

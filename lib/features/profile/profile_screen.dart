@@ -109,68 +109,69 @@ class ProfileScreen extends ConsumerWidget {
     final actions = ref.read(appProvider.notifier);
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
-      body: ListView(
-        padding: const EdgeInsets.all(Gap.m),
-        children: [
-          AppCard(
-            padding: const EdgeInsets.all(Gap.m),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    IconTile(
-                      data.signedIn
-                          ? Icons.cloud_done_outlined
-                          : Icons.phone_android,
-                      color: data.signedIn ? c.primary : c.accent,
-                    ),
-                    const SizedBox(width: Gap.card),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            data.email ?? 'Saved on this phone only',
-                            style: context.texts.titleSmall,
-                          ),
-                          Text(
-                            data.signedIn
-                                ? 'Backed up to your account.'
-                                : data.isGuest
-                                ? 'Sign in to back up and sync your '
-                                      'resolutions.'
-                                : 'Signed out. Sign in again to keep syncing.',
-                            style: context.texts.bodySmall,
-                          ),
-                        ],
+      body: PageWidth(
+        child: ListView(
+          padding: const EdgeInsets.all(Gap.m),
+          children: [
+            AppCard(
+              padding: const EdgeInsets.all(Gap.m),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      IconTile(
+                        data.signedIn
+                            ? Icons.cloud_done_outlined
+                            : Icons.phone_android,
+                        color: data.signedIn ? c.primary : c.accent,
                       ),
+                      const SizedBox(width: Gap.card),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              data.email ?? 'Saved on this phone only',
+                              style: context.texts.titleSmall,
+                            ),
+                            Text(
+                              data.signedIn
+                                  ? 'Backed up to your account.'
+                                  : data.isGuest
+                                  ? 'Sign in to back up and sync your '
+                                        'resolutions.'
+                                  : 'Signed out. Sign in again to keep syncing.',
+                              style: context.texts.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (!data.signedIn) ...[
+                    const SizedBox(height: Gap.card),
+                    PrimaryButton(
+                      label: 'Sign in',
+                      onPressed: () => context.push('/login'),
                     ),
                   ],
-                ),
-                if (!data.signedIn) ...[
-                  const SizedBox(height: Gap.card),
-                  PrimaryButton(
-                    label: 'Sign in',
-                    onPressed: () => context.push('/login'),
-                  ),
                 ],
-              ],
+              ),
             ),
-          ),
-          const SectionTitle('About you'),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: const Text('About me'),
-              subtitle: const Text('Change what you want to improve'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push('/welcome'),
+            const SectionTitle('About you'),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: const Text('About me'),
+                subtitle: const Text('Change what you want to improve'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/welcome'),
+              ),
             ),
-          ),
-          const SectionTitle('Plan'),
-          GroupCard(
+            const SectionTitle('Plan'),
+            GroupCard(
               children: [
                 ListTile(
                   leading: const Icon(Icons.workspace_premium_outlined),
@@ -204,9 +205,9 @@ class ProfileScreen extends ConsumerWidget {
                     },
                   ),
               ],
-          ),
-          const SectionTitle('Preferences'),
-          GroupCard(
+            ),
+            const SectionTitle('Preferences'),
+            GroupCard(
               children: [
                 SwitchListTile(
                   secondary: const Icon(Icons.notifications_outlined),
@@ -227,66 +228,73 @@ class ProfileScreen extends ConsumerWidget {
                   onChanged: actions.setShowStreaks,
                 ),
               ],
-          ),
-          const SizedBox(height: Gap.card),
-          AppCard(
-            padding: const EdgeInsets.all(Gap.m),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Appearance', style: context.texts.titleSmall),
-                const SizedBox(height: Gap.s),
-                SegmentedButton<ThemeMode>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(
-                      value: ThemeMode.system,
-                      label: Text('System'),
-                    ),
-                    ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                    ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-                  ],
-                  selected: {data.themeMode},
-                  onSelectionChanged: (s) => actions.setThemeMode(s.first),
-                ),
-              ],
             ),
-          ),
-          if (Env.privacyUrl.isNotEmpty)
-            ListTile(
-              leading: const Icon(Icons.privacy_tip_outlined),
-              title: const Text('Privacy policy'),
-              onTap: () => launchUrl(Uri.parse(Env.privacyUrl)),
-            ),
-          if (data.unsynced > 0) ...[
             const SizedBox(height: Gap.card),
             AppCard(
-              borderColor: c.warning,
-              child: Text(
-                '${data.unsynced} changes were refused by the server and are '
-                'only stored on this phone.',
+              padding: const EdgeInsets.all(Gap.m),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Appearance', style: context.texts.titleSmall),
+                  const SizedBox(height: Gap.s),
+                  SegmentedButton<ThemeMode>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text('System'),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: Text('Light'),
+                      ),
+                      ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+                    ],
+                    selected: {data.themeMode},
+                    onSelectionChanged: (s) => actions.setThemeMode(s.first),
+                  ),
+                ],
               ),
             ),
+            if (Env.privacyUrl.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: const Text('Privacy policy'),
+                onTap: () => launchUrl(Uri.parse(Env.privacyUrl)),
+              ),
+            if (data.unsynced > 0) ...[
+              const SizedBox(height: Gap.card),
+              AppCard(
+                borderColor: c.warning,
+                child: Text(
+                  '${data.unsynced} changes were refused by the server and are '
+                  'only stored on this phone.',
+                ),
+              ),
+            ],
+            const SizedBox(height: Gap.l),
+            if (data.signedIn) ...[
+              OutlinedButton(
+                onPressed: () => _signOut(context, ref),
+                child: const Text('Sign out'),
+              ),
+              TextButton(
+                onPressed: () => _delete(context, ref, account: true),
+                child: Text(
+                  'Delete account',
+                  style: TextStyle(color: c.danger),
+                ),
+              ),
+            ] else if (data.isGuest)
+              TextButton(
+                onPressed: () => _delete(context, ref, account: false),
+                child: Text(
+                  'Erase everything on this phone',
+                  style: TextStyle(color: c.danger),
+                ),
+              ),
           ],
-          const SizedBox(height: Gap.l),
-          if (data.signedIn) ...[
-            OutlinedButton(
-              onPressed: () => _signOut(context, ref),
-              child: const Text('Sign out'),
-            ),
-            TextButton(
-              onPressed: () => _delete(context, ref, account: true),
-              child: Text('Delete account', style: TextStyle(color: c.danger)),
-            ),
-          ] else if (data.isGuest)
-            TextButton(
-              onPressed: () => _delete(context, ref, account: false),
-              child: Text(
-                'Erase everything on this phone',
-                style: TextStyle(color: c.danger),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }

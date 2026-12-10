@@ -70,43 +70,45 @@ class _AddScreenState extends ConsumerState<AddScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Add a resolution')),
-      body: ListView(
-        padding: const EdgeInsets.all(Gap.m),
-        children: [
-          const MagicBreakdown(),
-          const SectionTitle('Or add one yourself'),
-          TextField(
-            controller: _own,
-            maxLength: 60,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: 'In your own words',
-              counterText: '',
-              suffixIcon: IconButton(
-                tooltip: 'Plan it',
-                icon: const Icon(Icons.arrow_forward),
-                onPressed: _addOwn,
+      body: PageWidth(
+        child: ListView(
+          padding: const EdgeInsets.all(Gap.m),
+          children: [
+            const MagicBreakdown(),
+            const SectionTitle('Or add one yourself'),
+            TextField(
+              controller: _own,
+              maxLength: 60,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: 'In your own words',
+                counterText: '',
+                suffixIcon: IconButton(
+                  tooltip: 'Plan it',
+                  icon: const Icon(Icons.arrow_forward),
+                  onPressed: _addOwn,
+                ),
               ),
+              onSubmitted: (_) => _addOwn(),
             ),
-            onSubmitted: (_) => _addOwn(),
-          ),
-          if (later.isNotEmpty) ...[
-            const SectionTitle('Saved for later'),
-            for (final g in later)
-              _row(
-                g.area,
-                g.title,
-                () => _open(SetupRequest(resolutionFor(g), goalId: g.id)),
-              ),
-          ],
-          for (final area in areas)
-            if (all.any((r) => r.area == area && !taken.contains(r.id))) ...[
-              SectionTitle(area.label),
-              for (final r in all)
-                if (r.area == area && !taken.contains(r.id))
-                  _row(r.area, r.title, () => _open(SetupRequest(r))),
+            if (later.isNotEmpty) ...[
+              const SectionTitle('Saved for later'),
+              for (final g in later)
+                _row(
+                  g.area,
+                  g.title,
+                  () => _open(SetupRequest(resolutionFor(g), goalId: g.id)),
+                ),
             ],
-        ],
+            for (final area in areas)
+              if (all.any((r) => r.area == area && !taken.contains(r.id))) ...[
+                SectionTitle(area.label),
+                for (final r in all)
+                  if (r.area == area && !taken.contains(r.id))
+                    _row(r.area, r.title, () => _open(SetupRequest(r))),
+              ],
+          ],
+        ),
       ),
     );
   }

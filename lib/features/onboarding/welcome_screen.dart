@@ -297,39 +297,43 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
           child: Column(
             children: [
               Expanded(
-                child: ListView(
-                  key: ValueKey(_step),
-                  padding: const EdgeInsets.all(Gap.l),
-                  children: [
-                    Text(title, style: context.texts.headlineSmall),
-                    const SizedBox(height: Gap.xs),
-                    Text(hint, style: context.texts.bodySmall),
-                    const SizedBox(height: Gap.l),
-                    ..._content(),
-                  ],
+                child: PageWidth(
+                  child: ListView(
+                    key: ValueKey(_step),
+                    padding: const EdgeInsets.all(Gap.l),
+                    children: [
+                      Text(title, style: context.texts.headlineSmall),
+                      const SizedBox(height: Gap.xs),
+                      Text(hint, style: context.texts.bodySmall),
+                      const SizedBox(height: Gap.l),
+                      ..._content(),
+                    ],
+                  ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Gap.l, 0, Gap.l, Gap.xs),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    PrimaryButton(
-                      label: _step < _steps - 1
-                          ? 'Continue'
-                          : _first.isEmpty
-                          ? 'Save for later'
-                          : 'Plan these',
-                      busy: _busy,
-                      onPressed: _next,
-                    ),
-                    // Skipping keeps whatever was already saved.
-                    if (_step < _steps - 1)
-                      TextButton(
-                        onPressed: _busy ? null : _next,
-                        child: const Text('Skip for now'),
+              PageWidth(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(Gap.l, 0, Gap.l, Gap.xs),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      PrimaryButton(
+                        label: _step < _steps - 1
+                            ? 'Continue'
+                            : _first.isEmpty
+                            ? 'Save for later'
+                            : 'Plan these',
+                        busy: _busy,
+                        onPressed: _next,
                       ),
-                  ],
+                      // Skipping keeps whatever was already saved.
+                      if (_step < _steps - 1)
+                        TextButton(
+                          onPressed: _busy ? null : _next,
+                          child: const Text('Skip for now'),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -563,45 +567,35 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   /// A resolution to pick; once picked it asks how much time it can have.
   Widget _card(Resolution r) {
     final selected = _picked.contains(r);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _tile(
-          r,
-          selected,
-          () => setState(() => selected ? _picked.remove(r) : _picked.add(r)),
-        ),
-        if (selected)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Gap.card),
-            child: AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Daily time for this (optional)',
-                    style: context.texts.bodySmall,
-                  ),
-                  const SizedBox(height: Gap.xs),
-                  Wrap(
-                    spacing: Gap.s,
-                    runSpacing: 0,
-                    children: [
-                      for (final m in _times)
-                        ChoiceChip(
-                          label: Text('${m}m'),
-                          selected: _time[r] == m,
-                          onSelected: (on) => setState(
-                            () => on ? _time[r] = m : _time.remove(r),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
+    return ResolutionTile(
+      area: r.area,
+      title: r.title,
+      selected: selected,
+      showSelection: true,
+      onTap: () =>
+          setState(() => selected ? _picked.remove(r) : _picked.add(r)),
+      footer: !selected
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Daily time (optional)', style: context.texts.bodySmall),
+                const SizedBox(height: Gap.xs),
+                Wrap(
+                  spacing: Gap.s,
+                  runSpacing: 0,
+                  children: [
+                    for (final m in _times)
+                      ChoiceChip(
+                        label: Text('${m}m'),
+                        selected: _time[r] == m,
+                        onSelected: (on) =>
+                            setState(() => on ? _time[r] = m : _time.remove(r)),
+                      ),
+                  ],
+                ),
+              ],
             ),
-          ),
-      ],
     );
   }
 }

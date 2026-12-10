@@ -36,10 +36,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const PageHeader(
-              overline: 'Route & Consistency',
-              title: 'Progress',
-            ),
+            const PageHeader(overline: 'Your journey', title: 'Progress'),
             Expanded(
               child: data.activeGoals.isEmpty
                   ? const EmptyState(
@@ -48,14 +45,16 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                       message:
                           'Start a resolution and your progress shows up here.',
                     )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        Gap.m,
-                        Gap.s,
-                        Gap.m,
-                        Gap.xl,
+                  : PageWidth(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(
+                          Gap.m,
+                          Gap.s,
+                          Gap.m,
+                          Gap.xl,
+                        ),
+                        children: _content(data),
                       ),
-                      children: _content(data),
                     ),
             ),
           ],
@@ -108,7 +107,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("This Week's Hurdles", style: context.texts.titleSmall),
+            Text('What got in the way', style: context.texts.titleSmall),
             const SizedBox(height: Gap.s),
             Wrap(
               spacing: Gap.s,
@@ -160,10 +159,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                     Expanded(
                       child: Text(g.title, style: context.texts.titleMedium),
                     ),
-                    Icon(
-                      Icons.chevron_right,
-                      color: context.colors.textMuted,
-                    ),
+                    Icon(Icons.chevron_right, color: context.colors.textMuted),
                   ],
                 ),
                 const Divider(height: Gap.l),
@@ -200,15 +196,18 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     );
   }
 
-  List<Widget> _sprint(AppData data, Sprint sprint, SprintStats stats) =>
-      _heatmap(
-        '$sprintLength-Day Consistency',
-        'Day ${sprint.day} of $sprintLength • '
-            '${DateFormat('d MMM').format(sprint.start)} to '
-            '${DateFormat('d MMM').format(addDays(sprint.start, sprintLength - 1))}',
-        sprint.start,
-        stats.marks,
-      );
+  List<Widget> _sprint(
+    AppData data,
+    Sprint sprint,
+    SprintStats stats,
+  ) => _heatmap(
+    '$sprintLength-Day Consistency',
+    'Day ${sprint.day} of $sprintLength • '
+        '${DateFormat('d MMM').format(sprint.start)} to '
+        '${DateFormat('d MMM').format(addDays(sprint.start, sprintLength - 1))}',
+    sprint.start,
+    stats.marks,
+  );
 
   List<Widget> _year(AppData data, Consistency consistency) {
     final year = data.today.year;

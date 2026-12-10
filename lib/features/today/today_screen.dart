@@ -58,14 +58,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                     )
                   : RefreshIndicator(
                       onRefresh: () => ref.read(appProvider.notifier).refresh(),
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(
-                          Gap.m,
-                          Gap.s,
-                          Gap.m,
-                          96,
+                      child: PageWidth(
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(
+                            Gap.m,
+                            Gap.s,
+                            Gap.m,
+                            96,
+                          ),
+                          children: _todayView(data),
                         ),
-                        children: _todayView(data),
                       ),
                     ),
             ),
@@ -76,7 +78,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 
   Widget _header(AppData data) {
-    final name = data.email?.split('@').first;
     final hour = ref.read(clockProvider)().hour;
     final greeting = hour < 12
         ? 'Good morning'
@@ -85,7 +86,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         : 'Good evening';
     return PageHeader(
       overline: DateFormat('EEEE, d MMMM').format(data.today),
-      title: name == null || name.isEmpty ? greeting : '$greeting, $name',
+      title: greeting,
     );
   }
 

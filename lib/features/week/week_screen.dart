@@ -64,121 +64,125 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
           children: [
             PageHeader(overline: range, title: 'Week'),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  Gap.m,
-                  Gap.s,
-                  Gap.m,
-                  Gap.xl,
-                ),
-                children: [
-                  AppCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Gap.xs,
-                      vertical: Gap.s,
-                    ),
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < 7; i++)
-                          Expanded(
-                            child: _DayCell(
-                              day: days[i],
-                              selected: days[i] == selected,
-                              today: days[i] == data.today,
-                              busy: minutes[i] > 0,
-                              heavy: budget != null && minutes[i] > budget,
-                              onTap: () => setState(() => _picked = days[i]),
-                            ),
-                          ),
-                      ],
-                    ),
+              child: PageWidth(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    Gap.m,
+                    Gap.s,
+                    Gap.m,
+                    Gap.xl,
                   ),
-                  const SizedBox(height: Gap.card),
-                  AppCard(
-                    padding: const EdgeInsets.all(Gap.m),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            IconTile(
-                              Icons.schedule,
-                              color: over ? c.warning : c.accent,
-                              size: 36,
-                            ),
-                            const SizedBox(width: Gap.card),
+                  children: [
+                    AppCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Gap.xs,
+                        vertical: Gap.s,
+                      ),
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < 7; i++)
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Daily Time Budget',
-                                    style: context.texts.titleSmall,
-                                  ),
-                                  Text(
-                                    budget == null
-                                        ? '$used mins allocated'
-                                        : '$used / $budget mins allocated',
-                                    style: context.texts.bodySmall,
-                                  ),
-                                ],
+                              child: _DayCell(
+                                day: days[i],
+                                selected: days[i] == selected,
+                                today: days[i] == data.today,
+                                busy: minutes[i] > 0,
+                                heavy: budget != null && minutes[i] > budget,
+                                onTap: () => setState(() => _picked = days[i]),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: Gap.card),
+                    AppCard(
+                      padding: const EdgeInsets.all(Gap.m),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              IconTile(
+                                Icons.schedule,
+                                color: over ? c.warning : c.accent,
+                                size: 36,
+                              ),
+                              const SizedBox(width: Gap.card),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Time planned for this day',
+                                      style: context.texts.titleSmall,
+                                    ),
+                                    Text(
+                                      budget == null
+                                          ? '$used mins allocated'
+                                          : '$used / $budget mins allocated',
+                                      style: context.texts.bodySmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (budget != null && budget > 0) ...[
+                            const SizedBox(height: Gap.card),
+                            LinearProgressIndicator(
+                              value: (used / budget).clamp(0, 1),
+                              minHeight: 8,
+                              borderRadius: BorderRadius.circular(99),
+                              backgroundColor: c.border,
+                              color: over ? c.warning : c.primary,
+                              semanticsLabel: '$used of $budget minutes',
+                            ),
+                            const SizedBox(height: Gap.xs),
+                            Text(
+                              over
+                                  ? '${used - budget} mins over'
+                                  : '${budget - used} mins remaining',
+                              textAlign: TextAlign.end,
+                              style: context.texts.bodySmall?.copyWith(
+                                color: over ? c.warning : null,
                               ),
                             ),
                           ],
-                        ),
-                        if (budget != null && budget > 0) ...[
-                          const SizedBox(height: Gap.card),
-                          LinearProgressIndicator(
-                            value: (used / budget).clamp(0, 1),
-                            minHeight: 8,
-                            borderRadius: BorderRadius.circular(99),
-                            backgroundColor: c.border,
-                            color: over ? c.warning : c.primary,
-                            semanticsLabel: '$used of $budget minutes',
-                          ),
-                          const SizedBox(height: Gap.xs),
+                          const Divider(height: Gap.l),
                           Text(
-                            over
-                                ? '${used - budget} mins over'
-                                : '${budget - used} mins remaining',
-                            textAlign: TextAlign.end,
-                            style: context.texts.bodySmall?.copyWith(
-                              color: over ? c.warning : null,
-                            ),
+                            total == 0
+                                ? 'Nothing planned this week.'
+                                : 'About $total minutes this week.',
+                            style: context.texts.bodySmall,
                           ),
+                          if (heavy > 0)
+                            Text(
+                              '${plural(heavy, 'day')} over your $budget '
+                              'minutes. Tap a step to lighten it.',
+                              style: context.texts.bodySmall?.copyWith(
+                                color: c.warning,
+                              ),
+                            ),
                         ],
-                        const Divider(height: Gap.l),
-                        Text(
-                          total == 0
-                              ? 'Nothing planned this week.'
-                              : 'About $total minutes this week.',
-                          style: context.texts.bodySmall,
-                        ),
-                        if (heavy > 0)
-                          Text(
-                            '${plural(heavy, 'day')} over your $budget '
-                            'minutes. Tap a step to lighten it.',
-                            style: context.texts.bodySmall?.copyWith(
-                              color: c.warning,
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
-                  ),
-                  SectionTitle(
-                    dayLabel(selected, data.today),
-                    count: items.isEmpty ? null : items.length,
-                  ),
-                  if (items.isEmpty)
-                    const AppCard(
-                      padding: EdgeInsets.all(Gap.m),
-                      child: Text('A free day. Rest counts too.'),
-                    )
-                  else
-                    GroupCard(children: [for (final item in items) _Row(item)]),
-                  const SectionTitle('Weekly check-in'),
-                  _checkIn(data, monday),
-                ],
+                    SectionTitle(
+                      dayLabel(selected, data.today),
+                      count: items.isEmpty ? null : items.length,
+                    ),
+                    if (items.isEmpty)
+                      const AppCard(
+                        padding: EdgeInsets.all(Gap.m),
+                        child: Text('A free day. Rest counts too.'),
+                      )
+                    else
+                      GroupCard(
+                        children: [for (final item in items) _Row(item)],
+                      ),
+                    const SectionTitle('Weekly check-in'),
+                    _checkIn(data, monday),
+                  ],
+                ),
               ),
             ),
           ],
@@ -194,10 +198,7 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'What blocked you this week?',
-            style: context.texts.titleSmall,
-          ),
+          Text('What blocked you this week?', style: context.texts.titleSmall),
           const SizedBox(height: Gap.s),
           Wrap(
             spacing: Gap.s,
@@ -349,34 +350,34 @@ class _Row extends ConsumerWidget {
             ],
           ),
         ),
-      PopupMenuButton<String>(
-        tooltip: 'Change ${item.action.title}',
-        icon: Icon(Icons.more_vert, color: context.colors.textMuted),
-        onSelected: (choice) async {
-          switch (choice) {
-            case 'move':
-              await showMoveSheet(context, ref, item);
-            case 'skip':
-              await showSkipSheet(context, ref, item);
-            case 'easier':
-              await showAdjustSheet(context, item.action);
-            case 'open':
-              openGoal(context, item.goal.id);
-          }
-        },
-        itemBuilder: (_) => [
-          if (!(item.log?.hasEffort ?? false)) ...[
-            const PopupMenuItem(value: 'move', child: Text('Move')),
-            const PopupMenuItem(value: 'skip', child: Text('Skip this one')),
+        PopupMenuButton<String>(
+          tooltip: 'Change ${item.action.title}',
+          icon: Icon(Icons.more_vert, color: context.colors.textMuted),
+          onSelected: (choice) async {
+            switch (choice) {
+              case 'move':
+                await showMoveSheet(context, ref, item);
+              case 'skip':
+                await showSkipSheet(context, ref, item);
+              case 'easier':
+                await showAdjustSheet(context, item.action);
+              case 'open':
+                openGoal(context, item.goal.id);
+            }
+          },
+          itemBuilder: (_) => [
+            if (!(item.log?.hasEffort ?? false)) ...[
+              const PopupMenuItem(value: 'move', child: Text('Move')),
+              const PopupMenuItem(value: 'skip', child: Text('Skip this one')),
+            ],
+            if (item.goal.kind != GoalKind.project)
+              const PopupMenuItem(
+                value: 'easier',
+                child: Text('Make this easier'),
+              ),
+            const PopupMenuItem(value: 'open', child: Text('Open resolution')),
           ],
-          if (item.goal.kind != GoalKind.project)
-            const PopupMenuItem(
-              value: 'easier',
-              child: Text('Make this easier'),
-            ),
-          const PopupMenuItem(value: 'open', child: Text('Open resolution')),
-        ],
-      ),
+        ),
       ],
     ),
   );

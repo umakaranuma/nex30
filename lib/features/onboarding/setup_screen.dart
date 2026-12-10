@@ -606,27 +606,36 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           child: Column(
             children: [
               Expanded(
-                child: ListView(
-                  key: ValueKey('$_index-$_planning'),
-                  padding: const EdgeInsets.all(Gap.m),
-                  children: _planning ? _plan() : _questions(),
+                child: PageWidth(
+                  child: ListView(
+                    key: ValueKey('$_index-$_planning'),
+                    padding: const EdgeInsets.all(Gap.m),
+                    children: _planning ? _plan() : _questions(),
+                  ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.m, Gap.m),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: PrimaryButton(
-                    label: _planning ? 'Start this plan' : 'See my options',
-                    busy: _busy,
-                    onPressed: !_planning
-                        ? () {
-                            FocusScope.of(context).unfocus();
-                            setState(_buildPlan);
-                          }
-                        : _chosen.isEmpty
-                        ? null
-                        : _start,
+              PageWidth(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Gap.m,
+                    Gap.s,
+                    Gap.m,
+                    Gap.m,
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: PrimaryButton(
+                      label: _planning ? 'Start this plan' : 'See my options',
+                      busy: _busy,
+                      onPressed: !_planning
+                          ? () {
+                              FocusScope.of(context).unfocus();
+                              setState(_buildPlan);
+                            }
+                          : _chosen.isEmpty
+                          ? null
+                          : _start,
+                    ),
                   ),
                 ),
               ),

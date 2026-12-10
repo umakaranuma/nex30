@@ -13,6 +13,7 @@ class ResolutionTile extends StatelessWidget {
     required this.onTap,
     this.selected = false,
     this.showSelection = false,
+    this.footer,
   });
 
   final LifeArea area;
@@ -20,6 +21,7 @@ class ResolutionTile extends StatelessWidget {
   final VoidCallback onTap;
   final bool selected;
   final bool showSelection;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -29,46 +31,55 @@ class ResolutionTile extends StatelessWidget {
       selected: showSelection ? selected : null,
       child: AppCard(
         borderColor: selected ? context.colors.accent : null,
-        padding: const EdgeInsets.symmetric(horizontal: Gap.m, vertical: 10),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Gap.m,
+          vertical: Gap.card,
+        ),
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
-          child: Row(
-            children: [
-              IconTile(
-                areaIcon(area),
-                color: areaColor(context.colors, area),
-                size: 40,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                children: [
+                  IconTile(
+                    areaIcon(area),
+                    color: areaColor(context.colors, area),
+                    size: 40,
+                  ),
+                  const SizedBox(width: Gap.card),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(title, style: context.texts.titleSmall),
+                        Text(area.label, style: context.texts.bodySmall),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: Gap.s),
+                  Icon(
+                    showSelection
+                        ? selected
+                              ? Icons.check_circle
+                              : Icons.circle_outlined
+                        : Icons.chevron_right,
+                    color: selected
+                        ? context.colors.accent
+                        : context.colors.textMuted,
+                    semanticLabel: showSelection
+                        ? selected
+                              ? 'Selected'
+                              : 'Not selected'
+                        : null,
+                  ),
+                ],
               ),
-              const SizedBox(width: Gap.card),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(title, style: context.texts.titleSmall),
-                    Text(area.label, style: context.texts.bodySmall),
-                  ],
-                ),
-              ),
-              const SizedBox(width: Gap.s),
-              Icon(
-                showSelection
-                    ? selected
-                          ? Icons.check_circle
-                          : Icons.circle_outlined
-                    : Icons.chevron_right,
-                color: selected
-                    ? context.colors.accent
-                    : context.colors.textMuted,
-                semanticLabel: showSelection
-                    ? selected
-                          ? 'Selected'
-                          : 'Not selected'
-                    : null,
-              ),
-            ],
-          ),
+            ),
+            if (footer != null) ...[const Divider(height: Gap.l), footer!],
+          ],
         ),
       ),
     ),

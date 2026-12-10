@@ -194,239 +194,243 @@ class GoalDetailScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(Gap.m, 0, Gap.m, Gap.xl),
-        children: [
-          Row(
-            children: [
-              ExcludeSemantics(
-                child: IconTile(
-                  goalIcon(goal),
-                  color: areaColor(context.colors, goal.area),
-                  size: 52,
-                ),
-              ),
-              const SizedBox(width: Gap.card),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(goal.area.label, style: context.texts.bodySmall),
-                    Text(goal.title, style: context.texts.headlineSmall),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (goal.status == GoalStatus.later) ...[
-            const SizedBox(height: Gap.m),
-            const Text('Saved for later. It has no daily steps yet.'),
-            const SizedBox(height: Gap.card),
-            FilledButton.icon(
-              onPressed: () {
-                if (!data.canAddGoal) {
-                  context.push('/paywall');
-                  return;
-                }
-                context.pushReplacement(
-                  '/setup',
-                  extra: [SetupRequest(resolutionFor(goal), goalId: goal.id)],
-                );
-              },
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('Make my plan'),
-            ),
-          ] else ...[
-            const SectionTitle('My outcome'),
-            AppCard(
-              padding: const EdgeInsets.all(Gap.m),
-              onTap: () => _editOutcome(context, ref, goal),
-              child: Row(
-                children: [
-                  Icon(Icons.flag_outlined, color: context.colors.primary),
-                  const SizedBox(width: Gap.card),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          goal.outcome.isEmpty
-                              ? 'What would success look like?'
-                              : goal.outcome,
-                        ),
-                        if (goal.deadline != null)
-                          Text(
-                            'Target date: '
-                            '${DateFormat('d MMM y').format(goal.deadline!)}',
-                            style: context.texts.bodySmall,
-                          ),
-                      ],
-                    ),
+      body: PageWidth(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(Gap.m, 0, Gap.m, Gap.xl),
+          children: [
+            Row(
+              children: [
+                ExcludeSemantics(
+                  child: IconTile(
+                    goalIcon(goal),
+                    color: areaColor(context.colors, goal.area),
+                    size: 52,
                   ),
-                  const SizedBox(width: Gap.s),
-                  Icon(
-                    Icons.edit_outlined,
-                    size: 20,
-                    color: context.colors.textMuted,
-                    semanticLabel: 'Edit my outcome',
+                ),
+                const SizedBox(width: Gap.card),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(goal.area.label, style: context.texts.bodySmall),
+                      Text(goal.title, style: context.texts.headlineSmall),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            SectionTitle(
-              project ? 'My tasks' : 'My chosen steps',
-              trailing: actions.length < _maxActions
-                  ? TextButton.icon(
-                      onPressed: () => _add(context, ref, goal),
-                      icon: const Icon(Icons.add),
-                      label: Text(project ? 'Add task' : 'Add action'),
-                    )
-                  : null,
-            ),
-            if (actions.isEmpty)
-              const Text('No steps yet. Add one when you are ready.')
-            else
-              GroupCard(
-                children: [
-                  for (final a in actions)
-                    InkWell(
-                      onTap: () => _edit(context, ref, goal, a),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          Gap.card,
-                          Gap.card,
-                          Gap.xs,
-                          Gap.card,
-                        ),
-                        child: Row(
-                          children: [
-                            if (project)
-                              Checkbox(
-                                value: planner.isFinished(a),
-                                semanticLabel: 'Complete ${a.title}',
-                                onChanged: (_) =>
-                                    _toggleTask(controller, planner, a),
-                              )
-                            else
-                              IconTile(
-                                Icons.repeat,
-                                color: context.colors.accent,
-                                size: 36,
-                              ),
-                            const SizedBox(width: Gap.card),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    a.title,
-                                    style: context.texts.titleSmall,
-                                  ),
-                                  Text(
-                                    [
-                                      if (a.minutes != null) '${a.minutes} min',
-                                      scheduleLabel(
-                                        a.weekdays,
-                                        a.perWeek,
-                                        monthly: a.monthly,
-                                      ),
-                                      if (a.reminderTime != null)
-                                        'reminder ${a.reminderTime}',
-                                    ].join(' · '),
-                                    style: context.texts.bodySmall,
-                                  ),
-                                  if (a.smallTitle != null)
-                                    Text(
-                                      'Busy day: ${a.smallTitle}',
-                                      style: context.texts.bodySmall,
-                                    ),
-                                ],
-                              ),
-                            ),
-                            _actionMenu(context, controller, goal, a, ref),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            if (goal.milestones.isNotEmpty) ...[
-              const SectionTitle('Milestones'),
-              GroupCard(
-                children: [
-                  for (var i = 0; i < goal.milestones.length; i++)
-                    CheckboxListTile(
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: Text(goal.milestones[i].title),
-                      value: goal.milestones[i].done,
-                      onChanged: (_) => controller.toggleMilestone(goal, i),
-                    ),
-                ],
-              ),
-            ],
-            if (goal.isActive) ..._schedule(context, data, planner, goal),
-            const SectionTitle('My progress'),
-            AppCard(
-              padding: const EdgeInsets.all(Gap.m),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (goal.kind == GoalKind.target && target != null) ...[
-                    LinearProgressIndicator(
-                      value: target > 0 ? (total / target).clamp(0, 1) : 0,
-                      minHeight: 8,
-                      borderRadius: BorderRadius.circular(99),
-                      backgroundColor: context.colors.border,
-                      semanticsLabel: goalFact(planner, goal),
-                    ),
-                    const SizedBox(height: Gap.xs),
-                    Text(
-                      total >= target
-                          ? 'Target reached.'
-                          : '${withUnit(target - total, goal.unit)} to go',
-                      style: context.texts.bodySmall,
-                    ),
-                    const SizedBox(height: Gap.card),
-                  ],
-                  ResolutionProgress(goal: goal),
-                ],
-              ),
-            ),
-            const SectionTitle('Adjust plan'),
-            if (goal.status != GoalStatus.active)
+            if (goal.status == GoalStatus.later) ...[
+              const SizedBox(height: Gap.m),
+              const Text('Saved for later. It has no daily steps yet.'),
+              const SizedBox(height: Gap.card),
               FilledButton.icon(
-                onPressed: () async {
-                  final ok = await controller.setStatus(
-                    goal,
-                    GoalStatus.active,
+                onPressed: () {
+                  if (!data.canAddGoal) {
+                    context.push('/paywall');
+                    return;
+                  }
+                  context.pushReplacement(
+                    '/setup',
+                    extra: [SetupRequest(resolutionFor(goal), goalId: goal.id)],
                   );
-                  if (!ok && context.mounted) context.push('/paywall');
                 },
                 icon: const Icon(Icons.play_arrow),
-                label: Text(
-                  goal.status == GoalStatus.paused
-                      ? 'Resume resolution'
-                      : 'Reopen resolution',
-                ),
-              )
-            else ...[
-              if (!project && actions.isNotEmpty) ...[
-                FilledButton.icon(
-                  onPressed: () => _makeEasier(context, actions),
-                  icon: const Icon(Icons.tune),
-                  label: const Text('Make this easier'),
-                ),
-                const SizedBox(height: Gap.s),
-              ],
-              OutlinedButton.icon(
-                onPressed: () => controller.setStatus(goal, GoalStatus.paused),
-                icon: const Icon(Icons.pause),
-                label: const Text('Pause resolution'),
+                label: const Text('Make my plan'),
               ),
+            ] else ...[
+              const SectionTitle('My outcome'),
+              AppCard(
+                padding: const EdgeInsets.all(Gap.m),
+                onTap: () => _editOutcome(context, ref, goal),
+                child: Row(
+                  children: [
+                    Icon(Icons.flag_outlined, color: context.colors.primary),
+                    const SizedBox(width: Gap.card),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            goal.outcome.isEmpty
+                                ? 'What would success look like?'
+                                : goal.outcome,
+                          ),
+                          if (goal.deadline != null)
+                            Text(
+                              'Target date: '
+                              '${DateFormat('d MMM y').format(goal.deadline!)}',
+                              style: context.texts.bodySmall,
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: Gap.s),
+                    Icon(
+                      Icons.edit_outlined,
+                      size: 20,
+                      color: context.colors.textMuted,
+                      semanticLabel: 'Edit my outcome',
+                    ),
+                  ],
+                ),
+              ),
+              SectionTitle(
+                project ? 'My tasks' : 'My chosen steps',
+                trailing: actions.length < _maxActions
+                    ? TextButton.icon(
+                        onPressed: () => _add(context, ref, goal),
+                        icon: const Icon(Icons.add),
+                        label: Text(project ? 'Add task' : 'Add action'),
+                      )
+                    : null,
+              ),
+              if (actions.isEmpty)
+                const Text('No steps yet. Add one when you are ready.')
+              else
+                GroupCard(
+                  children: [
+                    for (final a in actions)
+                      InkWell(
+                        onTap: () => _edit(context, ref, goal, a),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            Gap.card,
+                            Gap.card,
+                            Gap.xs,
+                            Gap.card,
+                          ),
+                          child: Row(
+                            children: [
+                              if (project)
+                                Checkbox(
+                                  value: planner.isFinished(a),
+                                  semanticLabel: 'Complete ${a.title}',
+                                  onChanged: (_) =>
+                                      _toggleTask(controller, planner, a),
+                                )
+                              else
+                                IconTile(
+                                  Icons.repeat,
+                                  color: context.colors.accent,
+                                  size: 36,
+                                ),
+                              const SizedBox(width: Gap.card),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      a.title,
+                                      style: context.texts.titleSmall,
+                                    ),
+                                    Text(
+                                      [
+                                        if (a.minutes != null)
+                                          '${a.minutes} min',
+                                        scheduleLabel(
+                                          a.weekdays,
+                                          a.perWeek,
+                                          monthly: a.monthly,
+                                        ),
+                                        if (a.reminderTime != null)
+                                          'reminder ${a.reminderTime}',
+                                      ].join(' · '),
+                                      style: context.texts.bodySmall,
+                                    ),
+                                    if (a.smallTitle != null)
+                                      Text(
+                                        'Busy day: ${a.smallTitle}',
+                                        style: context.texts.bodySmall,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              _actionMenu(context, controller, goal, a, ref),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              if (goal.milestones.isNotEmpty) ...[
+                const SectionTitle('Milestones'),
+                GroupCard(
+                  children: [
+                    for (var i = 0; i < goal.milestones.length; i++)
+                      CheckboxListTile(
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(goal.milestones[i].title),
+                        value: goal.milestones[i].done,
+                        onChanged: (_) => controller.toggleMilestone(goal, i),
+                      ),
+                  ],
+                ),
+              ],
+              if (goal.isActive) ..._schedule(context, data, planner, goal),
+              const SectionTitle('My progress'),
+              AppCard(
+                padding: const EdgeInsets.all(Gap.m),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (goal.kind == GoalKind.target && target != null) ...[
+                      LinearProgressIndicator(
+                        value: target > 0 ? (total / target).clamp(0, 1) : 0,
+                        minHeight: 8,
+                        borderRadius: BorderRadius.circular(99),
+                        backgroundColor: context.colors.border,
+                        semanticsLabel: goalFact(planner, goal),
+                      ),
+                      const SizedBox(height: Gap.xs),
+                      Text(
+                        total >= target
+                            ? 'Target reached.'
+                            : '${withUnit(target - total, goal.unit)} to go',
+                        style: context.texts.bodySmall,
+                      ),
+                      const SizedBox(height: Gap.card),
+                    ],
+                    ResolutionProgress(goal: goal),
+                  ],
+                ),
+              ),
+              const SectionTitle('Adjust plan'),
+              if (goal.status != GoalStatus.active)
+                FilledButton.icon(
+                  onPressed: () async {
+                    final ok = await controller.setStatus(
+                      goal,
+                      GoalStatus.active,
+                    );
+                    if (!ok && context.mounted) context.push('/paywall');
+                  },
+                  icon: const Icon(Icons.play_arrow),
+                  label: Text(
+                    goal.status == GoalStatus.paused
+                        ? 'Resume resolution'
+                        : 'Reopen resolution',
+                  ),
+                )
+              else ...[
+                if (!project && actions.isNotEmpty) ...[
+                  FilledButton.icon(
+                    onPressed: () => _makeEasier(context, actions),
+                    icon: const Icon(Icons.tune),
+                    label: const Text('Make this easier'),
+                  ),
+                  const SizedBox(height: Gap.s),
+                ],
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      controller.setStatus(goal, GoalStatus.paused),
+                  icon: const Icon(Icons.pause),
+                  label: const Text('Pause resolution'),
+                ),
+              ],
+              if (!project) ..._history(context, data, planner, goal, actions),
             ],
-            if (!project) ..._history(context, data, planner, goal, actions),
           ],
-        ],
+        ),
       ),
     );
   }

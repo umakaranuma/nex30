@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// 8pt spacing tokens.
+/// Spacing and shape tokens shared by every screen.
 class Gap {
   static const double xs = 4;
   static const double s = 8;
@@ -10,7 +10,8 @@ class Gap {
   static const double m = 16;
   static const double l = 24;
   static const double xl = 32;
-  static const double radius = 16;
+  static const double radius = 20;
+  static const double pageWidth = 720;
 }
 
 @immutable
@@ -40,24 +41,24 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color onPrimary;
 
   static const dark = AppColors(
-    background: Color(0xFF0B0F14),
-    card: Color(0xFF141A22),
-    border: Color(0xFF232D3B),
-    text: Color(0xFFF8FAFC),
-    textMuted: Color(0xFF94A3B8),
-    primary: Color(0xFF10B981),
-    accent: Color(0xFF06B6D4),
+    background: Color(0xFF0D1219),
+    card: Color(0xFF171F2A),
+    border: Color(0xFF293545),
+    text: Color(0xFFF5F8FC),
+    textMuted: Color(0xFFA8B6C8),
+    primary: Color(0xFF45D6A0),
+    accent: Color(0xFF61C9E8),
     warning: Color(0xFFF59E0B),
     danger: Color(0xFFF43F5E),
     onPrimary: Color(0xFF04130D),
   );
 
   static const light = AppColors(
-    background: Color(0xFFF6F8FB),
+    background: Color(0xFFF5F7FA),
     card: Color(0xFFFFFFFF),
-    border: Color(0xFFE2E8F0),
+    border: Color(0xFFDDE5ED),
     text: Color(0xFF0F172A),
-    textMuted: Color(0xFF475569),
+    textMuted: Color(0xFF526176),
     primary: Color(0xFF059669),
     accent: Color(0xFF0284C7),
     warning: Color(0xFFD97706),
@@ -123,17 +124,17 @@ class AppTheme {
     const w7 = FontWeight.w700;
     const w8 = FontWeight.w800;
     text = text.copyWith(
-      displaySmall: tab(text.displaySmall, weight: w8, spacing: -1),
+      displaySmall: tab(text.displaySmall, weight: w8, spacing: -1.2),
       headlineMedium: tab(
         text.headlineMedium,
-        weight: w8,
+        weight: w7,
         spacing: -0.8,
         height: 1.15,
       ),
       headlineSmall: tab(
         text.headlineSmall,
-        weight: w8,
-        spacing: -0.5,
+        weight: w7,
+        spacing: -0.7,
         height: 1.2,
       ),
       titleLarge: tab(
@@ -157,8 +158,8 @@ class AppTheme {
         size: 15,
         height: 1.3,
       ),
-      bodyLarge: tab(text.bodyLarge, size: 15, height: 1.45),
-      bodyMedium: tab(text.bodyMedium, size: 14, height: 1.45),
+      bodyLarge: tab(text.bodyLarge, size: 16, height: 1.5),
+      bodyMedium: tab(text.bodyMedium, size: 14, height: 1.5),
       bodySmall: tab(
         text.bodySmall,
         size: 13,
@@ -171,7 +172,7 @@ class AppTheme {
 
     final radius = BorderRadius.circular(Gap.radius);
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
     );
     OutlineInputBorder inputBorder(Color color) => OutlineInputBorder(
       borderRadius: radius,
@@ -180,6 +181,7 @@ class AppTheme {
 
     return base.copyWith(
       scaffoldBackgroundColor: c.background,
+      visualDensity: VisualDensity.standard,
       textTheme: text,
       extensions: [c],
       splashFactory: InkSparkle.splashFactory,
@@ -216,7 +218,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: c.card,
-        contentPadding: const EdgeInsets.all(Gap.m),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: Gap.m,
+          vertical: 18,
+        ),
         hintStyle: TextStyle(color: c.textMuted),
         border: inputBorder(c.border),
         enabledBorder: inputBorder(c.border),
@@ -299,7 +304,7 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: c.card,
         indicatorColor: c.primary.withValues(alpha: 0.14),
-        height: 68,
+        height: 72,
         iconTheme: WidgetStateProperty.resolveWith(
           (s) => IconThemeData(
             color: s.contains(WidgetState.selected) ? c.primary : c.textMuted,
@@ -314,6 +319,9 @@ class AppTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: c.background,
         showDragHandle: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
       ),
       snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,

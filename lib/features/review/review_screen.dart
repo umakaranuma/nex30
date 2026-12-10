@@ -147,23 +147,27 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           child: Column(
             children: [
               Expanded(
-                child: ListView(
-                  key: ValueKey(_step),
-                  padding: const EdgeInsets.all(Gap.m),
-                  children: [
-                    Text(title, style: context.texts.titleLarge),
-                    const SizedBox(height: Gap.m),
-                    ...switch (_step) {
-                      0 => _managed(data),
-                      1 => _feel(data),
-                      _ => _next(data, changes),
-                    },
-                  ],
+                child: PageWidth(
+                  child: ListView(
+                    key: ValueKey(_step),
+                    padding: const EdgeInsets.all(Gap.m),
+                    children: [
+                      Text(title, style: context.texts.titleLarge),
+                      const SizedBox(height: Gap.m),
+                      ...switch (_step) {
+                        0 => _managed(data),
+                        1 => _feel(data),
+                        _ => _next(data, changes),
+                      },
+                    ],
+                  ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Gap.m, 0, Gap.m, Gap.m),
-                child: _buttons(changes),
+              PageWidth(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(Gap.m, 0, Gap.m, Gap.m),
+                  child: _buttons(changes),
+                ),
               ),
             ],
           ),

@@ -130,13 +130,18 @@ class _MagicBreakdownState extends ConsumerState<MagicBreakdown> {
               const SizedBox(width: Gap.s),
               Expanded(
                 child: Text(
-                  'AI Magic Goal Breakdown',
+                  'Build a plan with AI',
                   style: context.texts.titleSmall,
                 ),
               ),
             ],
           ),
           const SizedBox(height: Gap.s),
+          Text(
+            'Describe any change you want to make. Review the steps before adding them.',
+            style: context.texts.bodySmall,
+          ),
+          const SizedBox(height: Gap.card),
           TextField(
             key: const Key('magic-field'),
             controller: _text,
