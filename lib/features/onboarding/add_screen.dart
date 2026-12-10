@@ -8,6 +8,7 @@ import '../../core/widgets/ui.dart';
 import '../../domain/catalog.dart';
 import '../../models/models.dart';
 import '../../state/app_controller.dart';
+import 'magic_breakdown.dart';
 import 'resolution_tile.dart';
 import 'setup_screen.dart';
 
@@ -72,6 +73,8 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       body: ListView(
         padding: const EdgeInsets.all(Gap.m),
         children: [
+          const MagicBreakdown(),
+          const SectionTitle('Or add one yourself'),
           TextField(
             controller: _own,
             maxLength: 60,

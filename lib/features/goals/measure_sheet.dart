@@ -11,6 +11,7 @@ import '../../state/app_controller.dart';
 String? measureAction(Goal g) => switch (g.measure) {
   Measure.screenTime => 'Log screen time',
   Measure.spending => 'Log spending',
+  Measure.count => "Log today's number",
   Measure.selfCheck => 'Check my skill',
   Measure.confidence => 'Note my confidence',
   Measure.reflection => 'Note how it feels',
@@ -61,7 +62,11 @@ Future<void> logMeasurement(
     final screen = goal.measure == Measure.screenTime;
     value = await askAmount(
       context,
-      title: screen ? 'Screen time today' : 'Spent today',
+      title: switch (goal.measure) {
+        Measure.screenTime => 'Screen time today',
+        Measure.count => 'How many today?',
+        _ => 'Spent today',
+      },
       unit: screen ? 'hours' : goal.unit,
     );
   }

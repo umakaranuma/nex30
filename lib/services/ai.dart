@@ -12,6 +12,29 @@ class AiPlan {
   final GoalPlan? plan;
 }
 
+/// A small habit proposed from what someone wrote. Nothing is saved until
+/// they accept it.
+class Habit {
+  const Habit({
+    required this.title,
+    required this.minutes,
+    required this.area,
+    this.smallTitle,
+  });
+
+  final String title;
+  final int minutes;
+  final LifeArea area;
+  final String? smallTitle;
+
+  Habit copyWith({String? title}) => Habit(
+    title: title ?? this.title,
+    minutes: minutes,
+    area: area,
+    smallTitle: smallTitle,
+  );
+}
+
 /// Where help was asked for.
 enum AdviceMode {
   /// "Make this easier", at any time.
@@ -85,6 +108,36 @@ AiPlan demoPlan(GoalAnswers a) {
     );
   }
   return AiPlan(plan: buildPlan(a));
+}
+
+List<Habit> demoBreakdown(String text, int minutes) {
+  LifeArea areaOf(String t) {
+    final words = {
+      LifeArea.digital: ['phone', 'screen', 'scroll'],
+      LifeArea.fitness: ['gym', 'walk', 'run', 'exercise'],
+      LifeArea.money: ['income', 'money', 'save', 'spend'],
+      LifeArea.learning: ['read', 'learn', 'study', 'english'],
+    };
+    for (final e in words.entries) {
+      if (e.value.any(t.toLowerCase().contains)) return e.key;
+    }
+    return LifeArea.other;
+  }
+
+  return [
+    for (final part
+        in text
+            .split(RegExp(r'[,;\n]| and '))
+            .map((p) => p.trim())
+            .where((p) => p.length >= 3)
+            .take(4))
+      Habit(
+        title: goalTitle(part),
+        minutes: math.min(minutes, 15),
+        area: areaOf(part),
+        smallTitle: 'Do two minutes of it',
+      ),
+  ];
 }
 
 Advice demoAdvice(AdviceMode mode, List<ActionFacts> facts) {

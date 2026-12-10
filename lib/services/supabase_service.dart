@@ -222,6 +222,24 @@ class SupabaseService {
     );
   }
 
+  Future<List<Habit>> breakdown(String text, int minutes, String about) async {
+    final data = await _invoke('ai-plan', {
+      'mode': 'breakdown',
+      'goal_text': text,
+      'minutes': minutes,
+      'about': about,
+    });
+    return [
+      for (final raw in data['habits'] as List? ?? const [])
+        Habit(
+          title: raw['title'] as String,
+          minutes: (raw['minutes'] as num).round(),
+          area: LifeArea.fromWire(raw['area'] as String?),
+          smallTitle: raw['small_title'] as String?,
+        ),
+    ];
+  }
+
   Future<Advice> advice(
     AdviceMode mode,
     List<ActionFacts> facts,

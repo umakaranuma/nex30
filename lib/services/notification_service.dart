@@ -21,6 +21,7 @@ List<Reminder> buildReminders(
   Planner planner, {
   required String? overviewTime,
   required DateTime now,
+  bool weeklyPlanning = false,
   int days = 14,
   int limit = 60,
 }) {
@@ -69,6 +70,19 @@ List<Reminder> buildReminders(
               : Reminder(at(day, time), item.action.title, item.goal.title),
         );
       }
+    }
+  }
+  if (weeklyPlanning) {
+    for (var i = 0; i < days; i++) {
+      final day = addDays(planner.today, i);
+      if (day.weekday != DateTime.sunday) continue;
+      out.add(
+        Reminder(
+          at(day, '18:00'),
+          'Plan your week',
+          'Two minutes to keep or adjust next week.',
+        ),
+      );
     }
   }
   out.removeWhere((r) => !r.at.isAfter(now));

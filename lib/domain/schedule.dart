@@ -129,6 +129,19 @@ class Planner {
       .where((l) => l.showedUp && !l.date.isBefore(from) && l.date.isBefore(to))
       .length;
 
+  /// Whether [a] was expected on [date]: a fixed day, or an every-day step.
+  /// A "three times a week" step is never due on any one day, so its rest days
+  /// are never counted as missed.
+  bool isDue(Goal g, GoalAction a, DateTime date) {
+    if (g.kind == GoalKind.project) return false;
+    if (date.isBefore(g.startDate) || date.isBefore(a.scheduledFrom)) {
+      return false;
+    }
+    if (log(a, date)?.status == LogStatus.moved) return false;
+    if (_movedHere(a, date)) return true;
+    return a.hasFixedDays ? _fallsOn(a, date) : a.perWeek >= 7;
+  }
+
   /// Whether [a] belongs on [date]'s list.
   bool isPlanned(Goal g, GoalAction a, DateTime date) {
     final entry = log(a, date);

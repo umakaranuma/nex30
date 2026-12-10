@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex30/app.dart';
 import 'package:nex30/core/database/local_store.dart';
+import 'package:nex30/core/router/app_router.dart';
 
 import 'support.dart';
 
@@ -20,8 +21,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Digital balance'));
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.widgetWithText(FilterChip, '📱  Digital balance'));
     await tester.pumpAndSettle();
 
     final search = find.byKey(const Key('resolution-search'));
@@ -36,7 +36,7 @@ void main() {
     expect(find.text('Create a community garden'), findsOneWidget);
   });
 
-  testWidgets('Pro choice continues through account creation to pricing', (
+  testWidgets('every screen can be skipped, without an account', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(360, 740);
@@ -51,21 +51,32 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    for (var i = 0; i < 5; i++) {
-      await tester.tap(find.text('Skip'));
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text('Skip for now'));
       await tester.pumpAndSettle();
     }
-    expect(find.text('A year of progress, one day at a time'), findsOneWidget);
+    expect(find.text('What would you like to change?'), findsOneWidget);
+  });
 
-    await tester.drag(find.byType(ListView), const Offset(0, -450));
+  testWidgets('an account made from the paywall returns to pricing', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides(MemoryStore(), TestClock(DateTime(2027, 1, 4))),
+        child: const Nex30App(useGoogleFonts: false),
+      ),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pro'));
-    await tester.pumpAndSettle();
-    expect(find.text('Continue with Free without an account'), findsOneWidget);
-    await tester.tap(find.text('Create my account'));
+    ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    ).read(routerProvider).push('/register?next=paywall');
     await tester.pumpAndSettle();
 
-    expect(find.text('Create your account'), findsOneWidget);
     await tester.enterText(
       find.byKey(const Key('email-field')),
       'person@example.com',

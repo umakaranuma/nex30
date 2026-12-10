@@ -12,6 +12,7 @@ import '../../domain/schedule.dart';
 import '../../models/models.dart';
 import '../../state/app_controller.dart';
 import '../goals/adjust_sheet.dart';
+import 'today_controls.dart';
 import 'today_sheets.dart';
 
 /// Whether this action is how a target goal's total grows.
@@ -38,97 +39,168 @@ String _progressLine(AppData data, DayItem item) {
   }
 }
 
-/// One thing to do. The action gets the attention, not a score.
-class ActionCard extends ConsumerWidget {
+/// One thing to do: what it is, and the one control it needs.
+class ActionCard extends ConsumerStatefulWidget {
   const ActionCard({super.key, required this.item});
 
   final DayItem item;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ActionCard> createState() => _ActionCardState();
+}
+
+class _ActionCardState extends ConsumerState<ActionCard> {
+  bool? _stepsOpen;
+
+  @override
+  Widget build(BuildContext context) {
     final data = ref.watch(appProvider);
+    final item = widget.item;
     final action = item.action;
     final log = item.log;
     final partial = log != null && log.hasEffort;
-    final meta = [
+    final steps = action.type == TrackingType.subTasks;
+    // Open to begin with for those who asked for bite-size steps.
+    final open = _stepsOpen ?? data.about.wantsSteps;
+    final detail = [
+      item.goal.title,
       if (action.minutes != null) '${action.minutes} min',
       _progressLine(data, item),
       if (partial && !_addsAmount(item))
         logSummary(action, log, item.goal.kind),
+      ?log?.note,
     ].join(' · ');
 
-    return AppCard(
-      padding: const EdgeInsets.all(Gap.m),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final header = Row(
+      children: [
+        ExcludeSemantics(
+          child: IconTile(
+            goalIcon(item.goal),
+            color: areaColor(context.colors, item.goal.area),
+          ),
+        ),
+        const SizedBox(width: Gap.card),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ExcludeSemantics(child: Text(goalEmoji(item.goal))),
-              const SizedBox(width: Gap.s),
-              Expanded(
-                child: Text(item.goal.title, style: context.texts.bodySmall),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'More for ${action.title}',
-                icon: const Icon(Icons.more_horiz),
-                onSelected: (choice) async {
-                  switch (choice) {
-                    case 'smaller':
-                      await showSmallerStep(context, item);
-                    case 'move':
-                      await showMoveSheet(context, ref, item);
-                    case 'skip':
-                      await showSkipSheet(context, ref, item);
-                    case 'easier':
-                      await showAdjustSheet(context, action);
-                    case 'open':
-                      openGoal(context, item.goal.id);
-                    case 'pause':
-                      await ref
-                          .read(appProvider.notifier)
-                          .setStatus(item.goal, GoalStatus.paused);
-                      if (context.mounted) {
-                        showMessage(
-                          context,
-                          'Paused. Resume it from My Resolutions.',
-                        );
-                      }
-                  }
-                },
-                itemBuilder: (_) => [
-                  if (!_addsAmount(item))
-                    const PopupMenuItem(
-                      value: 'smaller',
-                      child: Text('Make it smaller'),
-                    ),
-                  if (!(item.log?.hasEffort ?? false))
-                    const PopupMenuItem(value: 'move', child: Text('Move')),
-                  const PopupMenuItem(value: 'skip', child: Text('Skip today')),
-                  const PopupMenuItem(
-                    value: 'easier',
-                    child: Text('Make this easier'),
-                  ),
-                  const PopupMenuItem(
-                    value: 'open',
-                    child: Text('Open resolution'),
-                  ),
-                  const PopupMenuItem(
-                    value: 'pause',
-                    child: Text('Pause resolution'),
-                  ),
-                ],
-              ),
+              Text(action.title, style: context.texts.titleSmall),
+              const SizedBox(height: 2),
+              Text(detail, style: context.texts.bodySmall),
             ],
           ),
-          Text(action.title, style: context.texts.titleMedium),
-          const SizedBox(height: 2),
-          Text(meta, style: context.texts.bodySmall),
-          if (action.type == TrackingType.subTasks) _Checklist(item: item),
-          const SizedBox(height: Gap.card),
-          _Controls(item: item),
+        ),
+      ],
+    );
+    final controls = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: _Controls(item: item)),
+        _menu(context),
+      ],
+    );
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, box) {
+              // Narrow screens and large text put the control underneath.
+              final inline =
+                  box.maxWidth >= 480 &&
+                  MediaQuery.textScalerOf(context).scale(10) <= 12;
+              return inline
+                  ? Row(
+                      children: [
+                        Expanded(child: header),
+                        const SizedBox(width: Gap.s),
+                        controls,
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        header,
+                        const SizedBox(height: Gap.xs),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: controls,
+                        ),
+                      ],
+                    );
+            },
+          ),
+          if (steps) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(() => _stepsOpen = !open),
+                icon: Icon(open ? Icons.expand_less : Icons.expand_more),
+                label: Text(
+                  '${log?.doneSubTasks.length ?? 0} of '
+                  '${action.subTasks.length} done',
+                ),
+              ),
+            ),
+            if (open) _Checklist(item: item),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _menu(BuildContext context) {
+    final item = widget.item;
+    final action = item.action;
+    return PopupMenuButton<String>(
+      tooltip: 'More for ${action.title}',
+      icon: const Icon(Icons.more_vert),
+      onSelected: (choice) async {
+        final app = ref.read(appProvider.notifier);
+        switch (choice) {
+          case 'done':
+            await app.toggleDone(action, date: item.date);
+          case 'note':
+            final note = await askText(
+              context,
+              title: 'A note for today',
+              initial: item.log?.note ?? '',
+              maxLength: 200,
+            );
+            if (note != null) {
+              await app.addNote(action, note, date: item.date);
+            }
+          case 'smaller':
+            await showSmallerStep(context, item);
+          case 'move':
+            await showMoveSheet(context, ref, item);
+          case 'skip':
+            await showSkipSheet(context, ref, item);
+          case 'easier':
+            await showAdjustSheet(context, action);
+          case 'open':
+            openGoal(context, item.goal.id);
+          case 'pause':
+            await app.setStatus(item.goal, GoalStatus.paused);
+            if (context.mounted) {
+              showMessage(context, 'Paused. Resume it from Goals.');
+            }
+        }
+      },
+      itemBuilder: (_) => [
+        if (action.type == TrackingType.duration)
+          const PopupMenuItem(value: 'done', child: Text('Mark done')),
+        if (!_addsAmount(item))
+          const PopupMenuItem(value: 'smaller', child: Text('Make it smaller')),
+        const PopupMenuItem(value: 'note', child: Text('Add a note')),
+        if (!(item.log?.hasEffort ?? false))
+          const PopupMenuItem(value: 'move', child: Text('Move')),
+        const PopupMenuItem(value: 'skip', child: Text('Skip today')),
+        const PopupMenuItem(value: 'easier', child: Text('Make this easier')),
+        const PopupMenuItem(value: 'open', child: Text('Open resolution')),
+        const PopupMenuItem(value: 'pause', child: Text('Pause resolution')),
+      ],
     );
   }
 }
@@ -164,6 +236,13 @@ class _ControlsState extends ConsumerState<_Controls> {
     await ref.read(appProvider.notifier).toggleTimer(widget.item.action);
   }
 
+  Future<void> _step(double delta) async {
+    HapticFeedback.selectionClick();
+    await ref
+        .read(appProvider.notifier)
+        .addAmount(widget.item.action, delta, date: widget.item.date);
+  }
+
   Future<void> _add() async {
     final a = widget.item.action;
     final unit = _addsAmount(widget.item) ? widget.item.goal.unit : a.unit;
@@ -174,25 +253,24 @@ class _ControlsState extends ConsumerState<_Controls> {
         .addAmount(a, amount, date: widget.item.date);
   }
 
-  /// "4:12 left" while running; stops itself at the target.
-  String? _running(DateTime? started) {
+  /// Time left, counting down while running; stops itself at the target.
+  String _clock(DateTime? started) {
+    final a = widget.item.action;
+    var left = ((a.target - (widget.item.log?.value ?? 0)) * 60).round();
     if (started == null) {
       _ticker?.cancel();
       _ticker = null;
       _stopping = false;
-      return null;
-    }
-    _ticker ??= Timer.periodic(
-      const Duration(seconds: 1),
-      (_) => setState(() {}),
-    );
-    final a = widget.item.action;
-    final elapsed = ref.read(clockProvider)().difference(started).inSeconds;
-    final left =
-        ((a.target - (widget.item.log?.value ?? 0)) * 60).round() - elapsed;
-    if (left <= 0 && !_stopping) {
-      _stopping = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _timer());
+    } else {
+      _ticker ??= Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => setState(() {}),
+      );
+      left -= ref.read(clockProvider)().difference(started).inSeconds;
+      if (left <= 0 && !_stopping) {
+        _stopping = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _timer());
+      }
     }
     final s = left < 0 ? 0 : left;
     return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
@@ -203,51 +281,55 @@ class _ControlsState extends ConsumerState<_Controls> {
     final item = widget.item;
     final a = item.action;
     final started = ref.watch(appProvider.select((d) => d.timers[a.id]));
-    final clock = _running(started);
-    final started0 = item.log?.hasEffort ?? false;
 
-    final primary = <Widget>[
-      if (_addsAmount(item))
-        FilledButton.icon(
-          style: compactButton,
-          onPressed: _add,
-          icon: const Icon(Icons.add),
-          label: const Text('Add amount'),
-        )
-      else if (a.type == TrackingType.duration) ...[
-        FilledButton.icon(
-          style: compactButton,
-          onPressed: _timer,
-          icon: Icon(clock == null ? Icons.play_arrow : Icons.stop),
-          label: Text(
-            clock != null
-                ? 'Stop · $clock left'
-                : started0
-                ? 'Continue'
-                : 'Start',
+    final addButton = SquareButton(
+      tooltip: 'Add amount: ${a.title}',
+      icon: Icons.add,
+      onPressed: _add,
+    );
+    if (_addsAmount(item)) return addButton;
+    if (a.type == TrackingType.duration) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: ValueBox(_clock(started))),
+          const SizedBox(width: Gap.s),
+          SquareButton(
+            tooltip: started == null ? 'Start ${a.title}' : 'Stop ${a.title}',
+            icon: started == null ? Icons.play_arrow : Icons.stop,
+            filled: true,
+            onPressed: _timer,
           ),
-        ),
-        if (clock == null)
-          OutlinedButton(onPressed: _done, child: const Text('Done')),
-      ] else ...[
-        FilledButton.icon(
-          style: compactButton,
-          onPressed: _done,
-          icon: const Icon(Icons.check),
-          label: Text(
-            item.goal.kind == GoalKind.project ? 'Complete task' : 'Done',
+        ],
+      );
+    }
+    final done = SquareButton(
+      tooltip: item.goal.kind == GoalKind.project
+          ? 'Complete task: ${a.title}'
+          : 'Done: ${a.title}',
+      icon: Icons.check,
+      onPressed: _done,
+    );
+    if (a.type != TrackingType.targetNumber) return done;
+    final value = item.log?.value ?? 0;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Counting up by ones only makes sense for small numbers.
+        if (a.target > 20)
+          addButton
+        else
+          Flexible(
+            child: CountStepper(
+              label: '${formatAmount(value)} / ${formatAmount(a.target)}',
+              name: a.title,
+              onLess: value > 0 ? () => _step(-1) : null,
+              onMore: () => _step(1),
+            ),
           ),
-        ),
-        if (a.type == TrackingType.targetNumber)
-          OutlinedButton(onPressed: _add, child: const Text('Add some')),
+        const SizedBox(width: Gap.s),
+        done,
       ],
-    ];
-
-    return Wrap(
-      spacing: Gap.s,
-      runSpacing: Gap.xs,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: primary,
     );
   }
 }
@@ -269,9 +351,12 @@ class _Checklist extends ConsumerWidget {
             dense: true,
             title: Text(item.action.subTasks[i]),
             value: done.contains(i),
-            onChanged: (_) => ref
-                .read(appProvider.notifier)
-                .toggleSubTask(item.action, i, date: item.date),
+            onChanged: (_) {
+              HapticFeedback.selectionClick();
+              ref
+                  .read(appProvider.notifier)
+                  .toggleSubTask(item.action, i, date: item.date);
+            },
           ),
       ],
     );

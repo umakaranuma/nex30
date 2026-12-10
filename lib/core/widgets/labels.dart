@@ -34,6 +34,11 @@ String numberWord(int n) => n > 0 && n < _words.length ? _words[n] : '$n';
 
 const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+/// "08:05", from anything with an hour and a minute.
+String clockText(dynamic time) =>
+    '${(time.hour as int).toString().padLeft(2, '0')}:'
+    '${(time.minute as int).toString().padLeft(2, '0')}';
+
 /// "every day", "Mon, Wed, Fri", "three days a week".
 String scheduleLabel(List<int> weekdays, int perWeek, {bool monthly = false}) {
   if (monthly) return 'once a month';
@@ -163,6 +168,11 @@ String goalNote(Planner p, Goal g) {
       _ => 'on ${DateFormat('d MMM').format(day)}',
     };
     return '${a.title} $when';
+  }
+  final limit = g.limit;
+  if (p.actionsOf(g).isEmpty && g.measure.hasDailyLimit && limit != null) {
+    final unit = g.measure == Measure.screenTime ? ' h' : '';
+    return 'Stay at or under ${formatAmount(limit)}$unit a day';
   }
   return p.actionsOf(g).isEmpty ? 'No actions yet' : goalFact(p, g);
 }

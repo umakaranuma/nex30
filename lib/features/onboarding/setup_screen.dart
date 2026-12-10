@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,11 +22,15 @@ class SetupRequest {
     this.resolution, {
     this.goalId,
     this.fromOnboarding = false,
+    this.minutes,
   });
 
   final Resolution resolution;
   final String? goalId;
   final bool fromOnboarding;
+
+  /// Daily time chosen for this one, if they said.
+  final int? minutes;
 }
 
 /// A resolution kept for another time, without a plan.
@@ -138,7 +144,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     _choices = [
       for (final s in offer.suggested)
         _Choice(
-          s.action,
+          _fit(s.action, data.about),
           on: s.on,
           choose: s.choose,
           replacements: s.replacements,
@@ -150,7 +156,216 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   void _selectStep(FirstStep? step) {
     _step = step;
-    _stepActions = [for (final a in step?.actions ?? const []) _Choice(a)];
+    final about = ref.read(appProvider).about;
+    _stepActions = [
+      for (final a in step?.actions ?? const <ActionDraft>[])
+        _Choice(_fit(a, about)),
+    ];
+  }
+
+  /// A suggestion shaped by what they told us about their time and what gets
+  /// in the way. Everything stays editable.
+  ActionDraft _fit(ActionDraft draft, AboutMe about) {
+    var limit = _request.minutes ?? about.minutes;
+    if (about.busy) limit = math.min(limit ?? 15, 15);
+    var next = draft;
+    final minutes = next.minutes;
+    if (limit != null && minutes != null && minutes > limit) {
+      next = next.copyWith(minutes: limit);
+    }
+    if (about.lowEnergy) {
+      // The smallest version, for a day with nothing left.
+      next = next.copyWith(
+        smallTitle: next.smallTitle ?? 'Do two minutes of it',
+        smallMinutes: math.min(next.smallMinutes ?? 2, 2),
+      );
+    }
+    if (about.forgets && next.reminderTime == null) {
+      next = next.copyWith(reminderTime: '08:00');
+    }
+    return next;
+  }
+
+  // -------------------------------------------------------- quick setup ----
+
+  void _forChosen(ActionDraft Function(ActionDraft) change) => setState(() {
+    for (final c in _chosen) {
+      c.draft = change(c.draft);
+    }
+  });
+
+  void _setDays(List<int> days, int perWeek) =>
+      _forChosen((d) => d.copyWith(weekdays: days, perWeek: perWeek));
+
+  Future<void> _pickDays() async {
+    final days = {..._chosen.first.draft.weekdays};
+    await showAppSheet<void>(
+      context,
+      (sheet) => StatefulBuilder(
+        builder: (sheet, redraw) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Which days?', style: sheet.texts.titleLarge),
+            const SizedBox(height: Gap.s),
+            Wrap(
+              spacing: Gap.s,
+              runSpacing: Gap.s,
+              children: [
+                for (var d = 1; d <= 7; d++)
+                  FilterChip(
+                    label: Text(weekdayNames[d - 1]),
+                    selected: days.contains(d),
+                    onSelected: (on) =>
+                        redraw(() => on ? days.add(d) : days.remove(d)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: Gap.m),
+            PrimaryButton(label: 'Done', onPressed: () => Navigator.pop(sheet)),
+          ],
+        ),
+      ),
+    );
+    if (days.isNotEmpty && mounted) {
+      _setDays(days.toList()..sort(), days.length);
+    }
+  }
+
+  Future<void> _pickTimesAWeek() async {
+    final n = await showAppSheet<int>(
+      context,
+      (sheet) => Wrap(
+        spacing: Gap.s,
+        runSpacing: Gap.s,
+        children: [
+          for (var i = 1; i <= 6; i++)
+            ActionChip(
+              label: Text('$i a week'),
+              onPressed: () => Navigator.pop(sheet, i),
+            ),
+        ],
+      ),
+    );
+    if (n != null && mounted) _setDays(const [], n);
+  }
+
+  void _remind(String? time) => _forChosen(
+    (d) => time == null
+        ? d.copyWith(clearReminder: true)
+        : d.copyWith(reminderTime: time),
+  );
+
+  Future<void> _remindCustom() async {
+    final time = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 9, minute: 0),
+    );
+    if (time != null && mounted) _remind(clockText(time));
+  }
+
+  /// Changes how the main action is checked off.
+  Future<void> _measure(TrackingType type) async {
+    final choice = _chosen.first;
+    final d = choice.draft;
+    var target = 1.0;
+    var steps = const <String>[];
+    var minutes = d.minutes;
+    switch (type) {
+      case TrackingType.yesNo:
+        break;
+      case TrackingType.duration:
+        minutes ??= _request.minutes ?? 10;
+        target = minutes.toDouble();
+      case TrackingType.targetNumber:
+        final n = await askAmount(context, title: 'Daily number', unit: '');
+        if (n == null || n <= 0) return;
+        target = n;
+      case TrackingType.subTasks:
+        final text = await askText(
+          context,
+          title: 'Steps, separated by commas',
+          initial: d.subTasks.join(', '),
+          maxLength: 200,
+        );
+        steps = [
+          for (final s in (text ?? '').split(','))
+            if (s.trim().isNotEmpty) s.trim(),
+        ];
+        if (steps.isEmpty) return;
+    }
+    if (!mounted) return;
+    setState(
+      () => choice.draft = ActionDraft(
+        title: d.title,
+        type: type,
+        target: target,
+        unit: type == TrackingType.duration ? 'min' : '',
+        subTasks: steps,
+        minutes: minutes,
+        smallTitle: d.smallTitle,
+        smallMinutes: d.smallMinutes,
+        weekdays: d.weekdays,
+        perWeek: d.perWeek,
+        reminderTime: d.reminderTime,
+        monthly: d.monthly,
+      ),
+    );
+  }
+
+  List<Widget> _quickSetup() {
+    final first = _chosen.first.draft;
+    Widget group(String title, List<Widget> chips) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionTitle(title),
+        Wrap(spacing: Gap.s, runSpacing: Gap.xs, children: chips),
+      ],
+    );
+    Widget choice(String label, bool selected, VoidCallback onTap) =>
+        ChoiceChip(
+          label: Text(label),
+          selected: selected,
+          onSelected: (_) => onTap(),
+        );
+    final days = first.weekdays.join(',');
+    return [
+      group('How will you measure it?', [
+        for (final (type, label) in const [
+          (TrackingType.yesNo, 'Done or not'),
+          (TrackingType.targetNumber, 'A number'),
+          (TrackingType.duration, 'A timer'),
+          (TrackingType.subTasks, 'Steps'),
+        ])
+          choice(label, first.type == type, () => _measure(type)),
+      ]),
+      group('Which days?', [
+        choice(
+          'Every day',
+          days.isEmpty && first.perWeek >= 7,
+          () => _setDays(const [], 7),
+        ),
+        choice(
+          'Weekdays',
+          days == '1,2,3,4,5',
+          () => _setDays(const [1, 2, 3, 4, 5], 5),
+        ),
+        ActionChip(label: const Text('Pick days'), onPressed: _pickDays),
+        ActionChip(
+          label: const Text('Times a week'),
+          onPressed: _pickTimesAWeek,
+        ),
+      ]),
+      group('When should we remind you?', [
+        for (final (label, time) in const [
+          ('Morning 8:00', '08:00'),
+          ('Afternoon 1:00', '13:00'),
+          ('Evening 8:30', '20:30'),
+        ])
+          choice(label, first.reminderTime == time, () => _remind(time)),
+        ActionChip(label: const Text('Custom'), onPressed: _remindCustom),
+        choice('No reminder', first.reminderTime == null, () => _remind(null)),
+      ]),
+    ];
   }
 
   /// Everything that would be saved, without the same title twice.
@@ -162,9 +377,11 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     ];
   }
 
-  void _advance() {
+  Future<void> _advance() async {
     if (_index + 1 >= widget.requests.length) {
-      context.go(widget.requests.first.fromOnboarding ? '/start' : '/today');
+      // Straight to their day: an account is only asked for when needed.
+      await ref.read(appProvider.notifier).finishOnboarding();
+      if (mounted) context.go('/today');
       return;
     }
     for (final c in _fields.values) {
@@ -186,7 +403,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         savedForLater(_resolution),
       ]);
     }
-    if (mounted) _advance();
+    if (mounted) await _advance();
   }
 
   Future<void> _start() async {
@@ -209,7 +426,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     if (goal == null) {
       context.push('/paywall');
     } else {
-      _advance();
+      await _advance();
     }
   }
 
@@ -547,6 +764,11 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         ),
         for (final c in _choices) _suggestion(c),
       ],
+      if (aiAllowed && ref.read(appProvider).about.unsureOfSteps)
+        Text(
+          'Not sure of the steps? Let AI suggest some below.',
+          style: context.texts.bodySmall,
+        ),
       Wrap(
         spacing: Gap.s,
         children: [
@@ -580,6 +802,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
               onPressed: () => _edit(c),
             ),
           ),
+        ..._quickSetup(),
         if (offer.milestones.isNotEmpty)
           Text(
             'Milestones: ${offer.milestones.join(', ')}.',

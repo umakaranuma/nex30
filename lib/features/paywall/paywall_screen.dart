@@ -117,7 +117,14 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!isPro && plan != null) ...[
+              if (!Env.isDemo &&
+                  !isPro &&
+                  !ref.watch(appProvider.select((d) => d.signedIn)))
+                PrimaryButton(
+                  label: 'Create an account to subscribe',
+                  onPressed: () => context.push('/register?next=paywall'),
+                )
+              else if (!isPro && plan != null) ...[
                 PrimaryButton(
                   label: plan.trialDays > 0
                       ? 'Start ${plan.trialDays}-Day Free Trial'

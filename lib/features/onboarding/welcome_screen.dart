@@ -21,15 +21,10 @@ const _difficulties = [
   'Taking on too much',
 ];
 
-const _support = [
-  'Gentle reminders',
-  'Clear daily steps',
-  'Weekly planning',
-  'Progress reviews',
-];
+const _times = [10, 20, 30, 60];
 
-/// Gets to know the person before asking them to plan anything: one friendly
-/// question per screen, and every one of them can be skipped.
+/// Four short screens that shape the app. Every answer changes something, and
+/// every screen can be skipped.
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -38,17 +33,31 @@ class WelcomeScreen extends ConsumerStatefulWidget {
 }
 
 class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
-  static const _steps = 6;
+  static const _steps = 4;
 
+  /// Opened again from "About me": save and go back, without starting over.
+  late final bool _editing = ref.read(appProvider.notifier).onboardingDone;
   late final AboutMe _before = ref.read(appProvider).about;
   late final _areas = {..._before.areas};
-  late final _obstacles = {..._before.difficulties};
-  late final _help = {..._before.support};
+  late final _obstacles = {
+    for (final d in _before.difficulties)
+      if (_difficulties.contains(d)) d,
+  };
+  late final _help = {
+    for (final s in _before.support)
+      if (Support.all.contains(s)) s,
+  };
   late int? _minutes = _before.minutes;
+  late String _nudge = ref.read(appProvider).overviewTime ?? '08:00';
   final _picked = <Resolution>[];
+  final _time = <Resolution, int>{};
   final _first = <Resolution>{};
   final _own = TextEditingController();
-  final _otherObstacle = TextEditingController();
+  late final _otherObstacle = TextEditingController(
+    text: _before.difficulties
+        .where((d) => !_difficulties.contains(d))
+        .join(', '),
+  );
   bool _showAll = false;
   int _step = 0;
   bool _busy = false;
@@ -70,7 +79,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     );
   }
 
-  /// Interests affect ordering, but never prevent someone finding another goal.
   List<Resolution> get _available {
     final all = catalog(includeDrinking: Env.drinkingSupport);
     final have = {for (final g in ref.read(appProvider).goals) g.resolution};
@@ -87,16 +95,28 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     return room < 0 ? 0 : room;
   }
 
+  /// Whether choosing what to start with is worth a screen of its own.
+  bool get _mustChoose =>
+      _picked.length > _room || (_about.overloaded && _picked.length > 1);
+
+  /// Adds what was typed. Commas separate several resolutions at once.
   void _addOwn() {
-    final text = _own.text.trim();
-    if (text.length < 3) return;
-    final title = goalTitle(text);
-    if (_picked.any((r) => r.title.toLowerCase() == title.toLowerCase())) {
-      showMessage(context, 'This resolution is already on your list.');
-      return;
-    }
-    if (mentionsAlcohol(text)) {
-      if (!Env.drinkingSupport) {
+    final parts = [
+      for (final p in _own.text.split(RegExp(r'[,;\n]')))
+        if (p.trim().length >= 3) p.trim(),
+    ];
+    if (parts.isEmpty) return;
+    for (final text in parts) {
+      final title = goalTitle(text);
+      if (_picked.any((r) => r.title.toLowerCase() == title.toLowerCase())) {
+        showMessage(context, 'This resolution is already on your list.');
+        continue;
+      }
+      if (!mentionsAlcohol(text)) {
+        _picked.add(customResolution(text));
+      } else if (Env.drinkingSupport) {
+        if (!_picked.contains(drinking)) _picked.add(drinking);
+      } else {
         showDialog<void>(
           context: context,
           builder: (dialog) => AlertDialog(
@@ -110,11 +130,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
           ),
         );
         return;
-      } else if (!_picked.contains(drinking)) {
-        setState(() => _picked.add(drinking));
       }
-    } else {
-      setState(() => _picked.add(customResolution(text)));
     }
     _own.clear();
     setState(() {});
@@ -122,12 +138,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 
   void _next() {
     FocusScope.of(context).unfocus();
-    if (_step == 1 && _picked.isEmpty && _own.text.trim().length >= 3) {
-      _addOwn();
-      if (_picked.isEmpty) return;
-    }
-    // With nothing chosen there is nothing to put in order.
-    if (_step == _steps - 1 || (_step == _steps - 2 && _picked.isEmpty)) {
+    if (_step == 0 && _own.text.trim().length >= 3) _addOwn();
+    // The last screen only appears when there is a choice to make.
+    if (_step == _steps - 1 || (_step == _steps - 2 && !_mustChoose)) {
       _finish();
       return;
     }
@@ -137,10 +150,12 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     });
   }
 
-  /// Keeps their choices that still apply, otherwise ticks a sensible start.
+  /// Keeps their ticks that still apply, otherwise fills the free places.
   void _suggestFirst() {
     _first.removeWhere((r) => !_picked.contains(r));
-    if (_first.isEmpty && _room > 0) _first.add(_picked.first);
+    if (_first.isEmpty) {
+      _first.addAll(_picked.take(_about.overloaded && _room > 0 ? 1 : _room));
+    }
   }
 
   void _helpMeChoose() {
@@ -162,43 +177,64 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   Future<void> _finish() async {
     setState(() => _busy = true);
     final app = ref.read(appProvider.notifier);
+    if (!_mustChoose) {
+      _first
+        ..clear()
+        ..addAll(_picked);
+    }
     final first = [
       for (final r in _picked)
         if (_first.contains(r)) r,
     ];
-    await app.setAbout(_about);
+    final about = _about;
+    await app.setAbout(about);
+    if (about.wantsReminders || about.forgets) {
+      if (await ref.read(notificationProvider).requestPermission()) {
+        await app.setOverviewTime(_nudge);
+      }
+    }
     await app.saveForLater([
       for (final r in _picked)
         if (!first.contains(r)) savedForLater(r),
     ]);
     if (!mounted) return;
-    if (first.isEmpty) {
-      context.go('/start');
-    } else {
+    if (first.isNotEmpty) {
       context.go(
         '/setup',
-        extra: [for (final r in first) SetupRequest(r, fromOnboarding: true)],
+        extra: [
+          for (final r in first)
+            SetupRequest(r, fromOnboarding: !_editing, minutes: _time[r]),
+        ],
       );
+      return;
     }
+    if (_editing) {
+      showMessage(context, 'Saved.');
+    } else {
+      await app.finishOnboarding();
+      if (!mounted) return;
+    }
+    context.canPop() ? context.pop() : context.go('/today');
   }
 
   @override
   Widget build(BuildContext context) {
+    final today = ref.read(appProvider).today;
+    // Late in the year, the year being planned is the next one.
+    final year = today.month >= 11 ? today.year + 1 : today.year;
     final (title, hint) = switch (_step) {
-      0 => ('What would you like to improve this year?', 'Choose any.'),
+      0 => (
+        'What are your $year resolutions?',
+        'Choose or customize what you want to improve.',
+      ),
       1 => (
-        'What would you like to work towards?',
-        'Search ideas or add any resolution in your own words.',
+        'What usually stops you from staying consistent?',
+        'This keeps your plan realistic.',
       ),
       2 => (
-        'What usually makes it difficult to stay consistent?',
-        'This helps us keep your plan realistic.',
+        'How should Nex30 support you?',
+        'Choose any. Each one changes the app.',
       ),
-      3 => (
-        'How much time can you realistically give yourself?',
-        'A day, on average.',
-      ),
-      4 => ('How would you like us to support you?', 'Choose any.'),
       _ => (
         'Which would you like to start with?',
         'The others are saved for later.',
@@ -221,19 +257,41 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               : context.canPop()
               ? const BackButton()
               : null,
-          title: Semantics(
-            label: 'Question ${_step + 1} of $_steps',
-            child: LinearProgressIndicator(
-              value: (_step + 1) / _steps,
-              borderRadius: BorderRadius.circular(99),
-              backgroundColor: context.colors.border,
+          title: const Text('Nex30'),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: Gap.m),
+              child: Text(
+                'Step ${_step + 1} of $_steps',
+                style: context.texts.bodySmall,
+              ),
+            ),
+          ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(10),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(Gap.l, 0, Gap.l, Gap.xs),
+              child: ExcludeSemantics(
+                child: Row(
+                  children: [
+                    for (var i = 0; i < _steps; i++)
+                      Expanded(
+                        child: Container(
+                          height: 5,
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          decoration: BoxDecoration(
+                            color: i <= _step
+                                ? context.colors.primary
+                                : context.colors.border,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
-          actions: [
-            if (_step < _steps - 1)
-              TextButton(onPressed: _skip, child: const Text('Skip')),
-            const SizedBox(width: Gap.s),
-          ],
         ),
         body: SafeArea(
           child: Column(
@@ -252,18 +310,26 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(Gap.l, 0, Gap.l, Gap.m),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: PrimaryButton(
-                    label: _step < _steps - 1
-                        ? 'Continue'
-                        : _first.isEmpty
-                        ? 'Save for later'
-                        : 'Plan these',
-                    busy: _busy,
-                    onPressed: _next,
-                  ),
+                padding: const EdgeInsets.fromLTRB(Gap.l, 0, Gap.l, Gap.xs),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PrimaryButton(
+                      label: _step < _steps - 1
+                          ? 'Continue'
+                          : _first.isEmpty
+                          ? 'Save for later'
+                          : 'Plan these',
+                      busy: _busy,
+                      onPressed: _next,
+                    ),
+                    // Skipping keeps whatever was already saved.
+                    if (_step < _steps - 1)
+                      TextButton(
+                        onPressed: _busy ? null : _next,
+                        child: const Text('Skip for now'),
+                      ),
+                  ],
                 ),
               ),
             ],
@@ -273,40 +339,15 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     );
   }
 
-  /// Clears this screen's answer and moves on.
-  void _skip() {
-    switch (_step) {
-      case 0:
-        _areas.clear();
-      case 2:
-        _obstacles.clear();
-        _otherObstacle.clear();
-      case 3:
-        _minutes = null;
-      case 4:
-        _help.clear();
-    }
-    _own.clear();
-    _next();
-  }
-
   List<Widget> _content() => switch (_step) {
     0 => [
-      _chips<LifeArea>(
-        LifeArea.values,
-        _areas,
-        (a) => '${a.emoji}  ${a.label}',
-      ),
-    ],
-    1 => [
       TextField(
         key: const Key('resolution-search'),
         controller: _own,
-        maxLength: 60,
+        maxLength: 120,
         textCapitalization: TextCapitalization.sentences,
         decoration: InputDecoration(
-          labelText: 'Search or write your own resolution',
-          hintText: 'What do you want to change?',
+          hintText: 'Search resolutions or type your own...',
           prefixIcon: const Icon(Icons.search),
           counterText: '',
           suffixIcon: _own.text.isEmpty
@@ -314,10 +355,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               : IconButton(
                   tooltip: 'Clear search',
                   icon: const Icon(Icons.close),
-                  onPressed: () {
-                    _own.clear();
-                    setState(() {});
-                  },
+                  onPressed: () => setState(_own.clear),
                 ),
         ),
         onChanged: (_) => setState(() {}),
@@ -332,14 +370,33 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             label: const Text('Use this as my resolution'),
           ),
         ),
+      const SizedBox(height: Gap.card),
+      SingleChildScrollView(
+        key: const Key('area-filters'),
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final area in LifeArea.values)
+              Padding(
+                padding: const EdgeInsets.only(right: Gap.s),
+                child: FilterChip(
+                  label: Text('${area.emoji}  ${area.label}'),
+                  selected: _areas.contains(area),
+                  onSelected: (on) => setState(
+                    () => on ? _areas.add(area) : _areas.remove(area),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
       for (final r in _picked)
-        if (r.id.isEmpty)
-          _choice(r, true, () => setState(() => _picked.remove(r))),
+        if (r.id.isEmpty) _card(r),
       ..._resolutionChoices(),
     ],
-    2 => [
-      _chips<String>(_difficulties, _obstacles, (d) => d),
-      const SizedBox(height: Gap.m),
+    1 => [
+      _chips(_difficulties, _obstacles),
+      const SizedBox(height: Gap.card),
       TextField(
         controller: _otherObstacle,
         maxLength: 60,
@@ -348,25 +405,38 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
           counterText: '',
         ),
       ),
-    ],
-    3 => [
+      const SectionTitle('How much realistic daily time can you give?'),
       Wrap(
         spacing: Gap.s,
         runSpacing: Gap.s,
         children: [
-          for (final m in const [10, 20, 30, 60, null])
+          for (final m in [..._times, null])
             ChoiceChip(
-              label: Text(m == null ? 'Choose later' : '$m minutes'),
+              label: Text(m == null ? 'Decide later' : '$m minutes'),
               selected: _minutes == m,
               onSelected: (_) => setState(() => _minutes = m),
             ),
         ],
       ),
     ],
-    4 => [_chips<String>(_support, _help, (s) => s)],
+    2 => [
+      _chips(Support.all, _help),
+      if (_help.contains(Support.reminders) ||
+          _obstacles.contains('Forgetting')) ...[
+        const SizedBox(height: Gap.card),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _pickNudge,
+            icon: const Icon(Icons.schedule),
+            label: Text('Daily reminder at $_nudge'),
+          ),
+        ),
+      ],
+    ],
     _ => [
       for (final r in _picked)
-        _choice(r, _first.contains(r), () {
+        _tile(r, _first.contains(r), () {
           if (!_first.contains(r) && _first.length >= _room) {
             showMessage(
               context,
@@ -385,20 +455,32 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     ],
   };
 
-  Widget _chips<T>(List<T> all, Set<T> chosen, String Function(T) label) =>
-      Wrap(
-        spacing: Gap.s,
-        runSpacing: Gap.s,
-        children: [
-          for (final value in all)
-            FilterChip(
-              label: Text(label(value)),
-              selected: chosen.contains(value),
-              onSelected: (on) =>
-                  setState(() => on ? chosen.add(value) : chosen.remove(value)),
-            ),
-        ],
-      );
+  Future<void> _pickNudge() async {
+    final parts = _nudge.split(':');
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: int.parse(parts[0]),
+        minute: int.parse(parts[1]),
+      ),
+    );
+    if (time == null || !mounted) return;
+    setState(() => _nudge = clockText(time));
+  }
+
+  Widget _chips(List<String> all, Set<String> chosen) => Wrap(
+    spacing: Gap.s,
+    runSpacing: Gap.s,
+    children: [
+      for (final value in all)
+        FilterChip(
+          label: Text(value),
+          selected: chosen.contains(value),
+          onSelected: (on) =>
+              setState(() => on ? chosen.add(value) : chosen.remove(value)),
+        ),
+    ],
+  );
 
   List<Widget> _resolutionChoices() {
     final query = _own.text.trim().toLowerCase();
@@ -446,9 +528,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         SectionTitle(matching.isEmpty ? 'No matching ideas' : 'Matching ideas')
       else
         SectionTitle(_areas.isEmpty ? 'Explore ideas' : 'Suggested for you'),
-      for (final r in shown) _toggleChoice(r),
+      for (final r in shown) _card(r),
       if (query.isNotEmpty)
-        for (final r in more) _toggleChoice(r),
+        for (final r in more) _card(r),
       if (query.isEmpty &&
           !_showAll &&
           (more.isNotEmpty || shown.length < recommended.length))
@@ -458,19 +540,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
           label: const Text('Explore all resolutions'),
         ),
       if (query.isEmpty && _showAll)
-        for (final r in more) _toggleChoice(r),
+        for (final r in more) _card(r),
     ];
   }
 
-  Widget _toggleChoice(Resolution r) => _choice(
-    r,
-    _picked.contains(r),
-    () => setState(
-      () => _picked.contains(r) ? _picked.remove(r) : _picked.add(r),
-    ),
-  );
-
-  Widget _choice(Resolution r, bool selected, VoidCallback onTap) =>
+  Widget _tile(Resolution r, bool selected, VoidCallback onTap) =>
       ResolutionTile(
         area: r.area,
         title: r.title,
@@ -478,4 +552,49 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         showSelection: true,
         onTap: onTap,
       );
+
+  /// A resolution to pick; once picked it asks how much time it can have.
+  Widget _card(Resolution r) {
+    final selected = _picked.contains(r);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _tile(
+          r,
+          selected,
+          () => setState(() => selected ? _picked.remove(r) : _picked.add(r)),
+        ),
+        if (selected)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Gap.card),
+            child: AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Daily time for this (optional)',
+                    style: context.texts.bodySmall,
+                  ),
+                  const SizedBox(height: Gap.xs),
+                  Wrap(
+                    spacing: Gap.s,
+                    runSpacing: Gap.xs,
+                    children: [
+                      for (final m in _times)
+                        ChoiceChip(
+                          label: Text('${m}m'),
+                          selected: _time[r] == m,
+                          onSelected: (on) => setState(
+                            () => on ? _time[r] = m : _time.remove(r),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

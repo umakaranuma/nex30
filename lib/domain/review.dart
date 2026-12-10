@@ -4,6 +4,7 @@ import '../core/utils/dates.dart';
 import '../core/widgets/labels.dart';
 import '../models/models.dart';
 import 'schedule.dart';
+import 'sprint.dart';
 
 /// The facts behind "Review and adjust". Whether the steps were done, whether
 /// the result moved, and whether the plan fits are three separate questions;
@@ -90,6 +91,17 @@ String closerToResult(Planner p, Goal g, List<Measurement> records) {
           : 'You recorded ${withUnit(_sum(recent), g.unit)} in the last seven '
                 'days and ${withUnit(_sum(before), g.unit)} the week before.'
                 '$aim';
+    case Measure.count:
+      if (recent.isEmpty) {
+        result = _noData;
+      } else {
+        final aim = g.limit == null
+            ? ''
+            : ' Your daily limit is ${formatAmount(g.limit!)}.';
+        result =
+            'You recorded about ${formatAmount((_average(recent) * 10).round() / 10)} '
+            'a day over the last seven days.$aim';
+      }
     case Measure.savings:
       final total = p.total(g);
       result = total <= 0
@@ -138,6 +150,49 @@ String? planPattern(Planner p, Goal g) {
   if (s == null) return null;
   return 'Last week you did ${s.did} of ${s.planned} "${s.action.title}". '
       'Would ${plural(s.perWeek, 'session')} a week fit better?';
+}
+
+/// Two sentences on where things stand and one thing to try. Built from the
+/// records, so it never claims more than they show.
+String routeVerdict(
+  Planner p,
+  Map<String, Measurement> measurements,
+  Map<String, int> blocked,
+) {
+  final paced = <(Goal, int)>[];
+  for (final g in p.goals) {
+    if (!g.isActive) continue;
+    final c = Consistency(p, measurements: measurements, only: g);
+    final pace = c.stats(c.sprint.start, sprintLength).pace;
+    if (pace != null) paced.add((g, pace));
+  }
+  if (paced.isEmpty) {
+    return 'Your route starts with the first day you log. One small step today '
+        'is enough.';
+  }
+  paced.sort((a, b) => b.$2.compareTo(a.$2));
+  final best = paced.first, worst = paced.last;
+
+  final top = blocked.entries.where((e) => e.value > 0).toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  final tip =
+      planPattern(p, worst.$1) ??
+      switch (top.firstOrNull?.key) {
+        'Time' => 'On busy days, try the smaller version.',
+        'Energy' => 'A two-minute version still counts.',
+        'Forgot' => 'A reminder at the same time each day can help.',
+        'Travel' => 'Choose a version you can do anywhere.',
+        _ =>
+          worst.$2 >= 80
+              ? 'Keep the plan as it is.'
+              : 'Try fewer days or a shorter session.',
+      };
+
+  if (best.$2 == worst.$2) {
+    return 'You have met ${best.$2}% of your due days. $tip';
+  }
+  return 'You are strongest on "${best.$1.title}" (${best.$2}% of due days). '
+      '"${worst.$1.title}" needs the most care (${worst.$2}%). $tip';
 }
 
 /// One action and the change proposed for it, if any.

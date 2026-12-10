@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex30/core/database/local_store.dart';
+import 'package:nex30/core/config/env.dart';
 import 'package:nex30/core/database/outbox.dart';
 import 'package:nex30/core/utils/dates.dart';
 import 'package:nex30/models/models.dart';
@@ -265,7 +266,7 @@ void main() {
 
     test('the AI trial ends, manual changes stay free', () async {
       const answers = GoalAnswers(goal: 'walk more', kind: GoalKind.routine);
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < AppConfig.freeAiTrial; i++) {
         await app().aiPlan(answers);
       }
       expect(() => app().aiPlan(answers), throwsA(isA<ProRequired>()));
@@ -279,7 +280,7 @@ void main() {
         const GoalAnswers(goal: 'improve my English', kind: GoalKind.routine),
       );
       expect(result.question, isNotNull);
-      expect(data().aiRequestsLeft, 3);
+      expect(data().aiRequestsLeft, AppConfig.freeAiTrial);
     });
 
     test('advice only ever proposes a lighter plan', () async {

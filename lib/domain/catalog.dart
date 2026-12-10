@@ -861,9 +861,67 @@ final sleep = Resolution(
   },
 );
 
+final smoking = Resolution(
+  id: 'smoking',
+  area: LifeArea.wellbeing,
+  title: 'Reduce smoking',
+  questions: const [
+    Question(
+      'now',
+      'How many a day now?',
+      options: ['Up to 5', 'About 10', 'About 20', 'Not sure'],
+    ),
+    Question(
+      'limit',
+      'What daily maximum do you want to stay under?',
+      kind: Ask.number,
+      hint: 'For example 2',
+    ),
+  ],
+  offer: (a, me, today) {
+    final limit = _number(a['limit']);
+    return PlanOffer(
+      outcome: limit == null
+          ? 'Smoke less than I do now.'
+          : 'Smoke no more than ${limit.round()} a day.',
+      measure: Measure.count,
+      limit: limit,
+      baseline: _number(a['now']),
+      notice:
+          'Support from a pharmacist or doctor makes cutting down much more '
+          'likely to last.',
+      firstSteps: [
+        FirstStep('delay', 'Delay the first one', 'Wait half an hour', [
+          _step('Wait 30 minutes before the first one', minutes: null),
+        ]),
+        FirstStep('trigger', 'Change one habit', 'Break one usual moment', [
+          _step('Skip the one after a meal', minutes: null),
+        ]),
+        _own,
+      ],
+      suggested: [
+        Suggested(
+          _step('Note what set off a craving', minutes: 2, small: 'Note one'),
+          on: !me.overloaded,
+        ),
+        Suggested(
+          _step(
+            'Ask a pharmacist or doctor about support',
+            minutes: 15,
+            days: _saturday,
+            monthly: true,
+          ),
+          on: true,
+          choose: Choose.day,
+        ),
+      ],
+    );
+  },
+);
+
 final exercise = Resolution(
   id: 'move',
-  area: LifeArea.wellbeing,
+  area: LifeArea.fitness,
   title: 'Move more',
   questions: const [
     Question(
@@ -918,7 +976,7 @@ final exercise = Resolution(
 
 final gym = Resolution(
   id: 'gym',
-  area: LifeArea.wellbeing,
+  area: LifeArea.fitness,
   title: 'Go to the gym regularly',
   questions: const [
     Question(
@@ -1486,6 +1544,7 @@ List<Resolution> catalog({bool includeDrinking = false}) => [
   money,
   earnMore,
   sleep,
+  smoking,
   exercise,
   gym,
   calm,

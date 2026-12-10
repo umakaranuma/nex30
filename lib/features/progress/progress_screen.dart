@@ -8,16 +8,29 @@ import '../../core/utils/dates.dart';
 import '../../core/widgets/labels.dart';
 import '../../core/widgets/ui.dart';
 import '../../domain/schedule.dart';
+import '../../domain/sprint.dart';
 import '../../models/models.dart';
 import '../../state/app_controller.dart';
+import 'heatmap.dart';
 import 'resolution_progress.dart';
+import 'route_coach.dart';
+import 'scorecard.dart';
 
-/// Results, kept apart from effort, and the way into the weekly review.
-class ProgressScreen extends ConsumerWidget {
+enum _Range { week, sprint, year }
+
+/// Consistency first, then each resolution's own result, kept apart from it.
+class ProgressScreen extends ConsumerStatefulWidget {
   const ProgressScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProgressScreen> createState() => _ProgressScreenState();
+}
+
+class _ProgressScreenState extends ConsumerState<ProgressScreen> {
+  _Range _range = _Range.sprint;
+
+  @override
+  Widget build(BuildContext context) {
     final data = ref.watch(appProvider);
     return Scaffold(
       appBar: AppBar(
@@ -35,44 +48,187 @@ class ProgressScreen extends ConsumerWidget {
             )
           : ListView(
               padding: const EdgeInsets.all(Gap.m),
-              children: [
-                SizedBox(
-                  width: double.infinity,
-                  child: PrimaryButton(
-                    label: 'Review my week',
-                    onPressed: () => context.push('/review'),
-                  ),
-                ),
-                const SizedBox(height: Gap.m),
-                for (final g in data.activeGoals)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: Gap.card),
-                    child: AppCard(
-                      padding: const EdgeInsets.all(Gap.m),
-                      onTap: () => context.push('/goal/${g.id}'),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${goalEmoji(g)}  ${g.title}',
-                              style: context.texts.titleMedium,
-                            ),
-                            ResolutionProgress(goal: g),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                _Details(data: data),
-              ],
+              children: _content(data),
             ),
     );
   }
+
+  List<Widget> _content(AppData data) {
+    final consistency = data.consistency;
+    final sprint = consistency.sprint;
+    final stats = consistency.stats(sprint.start, sprintLength);
+    final blocked = hurdles(data.logs.values, data.blockers, data.today);
+    final coach = RouteCoach(data: data, stats: stats);
+    // Asked for AI progress reviews: the coach leads.
+    final coachFirst = data.about.wantsReviews;
+    const space = SizedBox(height: Gap.m);
+
+    return [
+      Text('Route & Consistency', style: context.texts.bodySmall),
+      const SizedBox(height: Gap.s),
+      SegmentedButton<_Range>(
+        showSelectedIcon: false,
+        segments: [
+          const ButtonSegment(value: _Range.week, label: Text('Week')),
+          const ButtonSegment(value: _Range.sprint, label: Text('30 Days')),
+          ButtonSegment(
+            value: _Range.year,
+            label: Text('Year ${data.today.year}'),
+          ),
+        ],
+        selected: {_range},
+        onSelectionChanged: (s) => setState(() => _range = s.single),
+      ),
+      space,
+      if (coachFirst) ...[coach, space],
+      ...switch (_range) {
+        _Range.week => _week(data, consistency),
+        _Range.sprint => _sprint(data, sprint, stats),
+        _Range.year => _year(data, consistency),
+      },
+      space,
+      if (!coachFirst) ...[coach, space],
+      AppCard(
+        padding: const EdgeInsets.all(Gap.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text("This Week's Hurdles", style: context.texts.titleSmall),
+            const SizedBox(height: Gap.s),
+            Wrap(
+              spacing: Gap.s,
+              runSpacing: Gap.xs,
+              children: [
+                for (final e in blocked.entries)
+                  Pill(
+                    '${e.key} (${e.value})',
+                    color: e.value > 0
+                        ? context.colors.warning
+                        : context.colors.textMuted,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      space,
+      FilledButton.icon(
+        onPressed: () => showScorecard(
+          context,
+          sprint: sprint,
+          stats: stats,
+          streak: consistency.streak,
+        ),
+        icon: const Icon(Icons.ios_share),
+        label: const Text('Share 30-Day Scorecard'),
+      ),
+      const SectionTitle('Your results'),
+      for (final g in data.activeGoals)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Gap.card),
+          child: AppCard(
+            padding: const EdgeInsets.all(Gap.m),
+            onTap: () => context.push('/goal/${g.id}'),
+            child: SizedBox(
+              width: double.infinity,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${goalEmoji(g)}  ${g.title}',
+                    style: context.texts.titleMedium,
+                  ),
+                  ResolutionProgress(goal: g),
+                ],
+              ),
+            ),
+          ),
+        ),
+      _Details(data: data),
+    ];
+  }
+
+  List<Widget> _heatmap(
+    String title,
+    String detail,
+    DateTime start,
+    List<DayMark> marks,
+  ) => [
+    Text(title, style: context.texts.titleMedium),
+    Text(detail, style: context.texts.bodySmall),
+    const SizedBox(height: Gap.s),
+    Heatmap(start: start, marks: marks, colors: context.colors),
+    const SizedBox(height: Gap.s),
+    const HeatmapLegend(),
+  ];
+
+  List<Widget> _week(AppData data, Consistency consistency) {
+    final monday = weekStart(data.today);
+    return _heatmap(
+      'This Week',
+      'A day counts when you did at least one step',
+      monday,
+      consistency.marks(monday, 7),
+    );
+  }
+
+  List<Widget> _sprint(AppData data, Sprint sprint, SprintStats stats) =>
+      _heatmap(
+        '$sprintLength-Day Consistency',
+        'Day ${sprint.day} of $sprintLength • '
+            '${DateFormat('d MMM').format(sprint.start)} to '
+            '${DateFormat('d MMM').format(addDays(sprint.start, sprintLength - 1))}',
+        sprint.start,
+        stats.marks,
+      );
+
+  List<Widget> _year(AppData data, Consistency consistency) {
+    final year = data.today.year;
+    final first = consistency.anchor;
+    return [
+      Text('Year $year', style: context.texts.titleMedium),
+      Text(
+        'Days met out of days due, month by month',
+        style: context.texts.bodySmall,
+      ),
+      const SizedBox(height: Gap.s),
+      for (var month = 1; month <= data.today.month; month++)
+        if (!DateTime(year, month + 1, 0).isBefore(first))
+          _monthRow(
+            DateTime(year, month),
+            consistency.stats(
+              DateTime(year, month),
+              DateTime(year, month + 1, 0).day,
+            ),
+          ),
+    ];
+  }
+
+  Widget _monthRow(DateTime month, SprintStats stats) => Padding(
+    padding: const EdgeInsets.only(bottom: Gap.s),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '${DateFormat('MMMM').format(month)} · '
+          '${stats.met} of ${stats.due}',
+        ),
+        const SizedBox(height: Gap.xs),
+        LinearProgressIndicator(
+          value: stats.due == 0 ? 0 : stats.met / stats.due,
+          minHeight: 8,
+          borderRadius: BorderRadius.circular(99),
+          backgroundColor: context.colors.border,
+          semanticsLabel:
+              '${DateFormat('MMMM').format(month)}: ${stats.met} of '
+              '${stats.due} days met',
+        ),
+      ],
+    ),
+  );
 }
 
-/// Week-by-week counts, one goal at a time. Never one score across goals.
+/// Week-by-week counts, one goal at a time.
 class _Details extends StatelessWidget {
   const _Details({required this.data});
 

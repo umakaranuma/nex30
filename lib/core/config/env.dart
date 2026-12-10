@@ -76,8 +76,11 @@ class AppConfig {
   static const appName = 'Nex30';
   static const freeActiveGoals = 3;
 
-  /// Lifetime trial for free accounts. Placeholder until AI cost is measured.
-  static const freeAiTrial = 3;
+  /// Lifetime trial for free accounts.
+  static const freeAiTrial = 2;
+
+  /// Missed days a free account can make up each month.
+  static const freeRecoveries = 1;
 
   /// Per calendar month with Pro. Placeholder until AI cost is measured.
   static const proAiMonthly = 60;

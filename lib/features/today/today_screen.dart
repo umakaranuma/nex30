@@ -5,16 +5,16 @@ import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/dates.dart';
-import '../../core/widgets/labels.dart';
 import '../../core/widgets/ui.dart';
 import '../../domain/schedule.dart';
 import '../../models/models.dart';
 import '../../services/ai.dart';
 import '../../state/app_controller.dart';
 import '../goals/adjust_sheet.dart';
-import '../goals/measure_sheet.dart';
 import '../review/review_screen.dart';
 import 'action_card.dart';
+import 'daily_progress.dart';
+import 'limit_card.dart';
 import 'today_sheets.dart';
 
 class TodayScreen extends ConsumerStatefulWidget {
@@ -32,30 +32,75 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final data = ref.watch(appProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(DateFormat('EEEE, d MMMM').format(data.today)),
-        actions: const [
-          ProfileButton(),
-          SizedBox(width: Gap.s),
+      floatingActionButton: data.goals.isEmpty
+          ? null
+          : FloatingActionButton(
+              heroTag: 'add-from-today',
+              tooltip: 'Add a resolution',
+              onPressed: () => context.push('/add'),
+              child: const Icon(Icons.add),
+            ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _header(data),
+            Expanded(
+              child: data.goals.isEmpty
+                  ? EmptyState(
+                      icon: Icons.flag_outlined,
+                      title: 'What would you like to change?',
+                      message:
+                          'Answer a few questions and get a plan that fits you.',
+                      action: PrimaryButton(
+                        label: 'Get started',
+                        onPressed: () => context.push('/welcome'),
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: () => ref.read(appProvider.notifier).refresh(),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(
+                          Gap.m,
+                          Gap.s,
+                          Gap.m,
+                          96,
+                        ),
+                        children: _todayView(data),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header(AppData data) {
+    final name = data.email?.split('@').first;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gap.m, Gap.card, Gap.s, Gap.s),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name == null || name.isEmpty ? 'Hey there' : 'Hey, $name',
+                  style: context.texts.bodySmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  'Today • ${DateFormat('MMM d, y').format(data.today)}',
+                  style: context.texts.titleLarge,
+                ),
+              ],
+            ),
+          ),
+          const ProfileButton(),
         ],
       ),
-      body: data.goals.isEmpty
-          ? EmptyState(
-              icon: Icons.flag_outlined,
-              title: 'What would you like to change?',
-              message: 'Answer a few questions and get a plan that fits you.',
-              action: PrimaryButton(
-                label: 'Get started',
-                onPressed: () => context.push('/welcome'),
-              ),
-            )
-          : RefreshIndicator(
-              onRefresh: () => ref.read(appProvider.notifier).refresh(),
-              child: ListView(
-                padding: const EdgeInsets.all(Gap.m),
-                children: _todayView(data),
-              ),
-            ),
     );
   }
 
@@ -70,75 +115,32 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       for (final i in items)
         if (i.completed || i.skipped) i,
     ];
-    final done = closed.where((i) => i.log!.status == LogStatus.done).length;
-    final small = closed.where((i) => i.log!.status == LogStatus.small).length;
-    final planned = items.where((i) => !i.skipped).length;
     final missed = planner.missedYesterday();
 
-    final word = numberWord(open.length);
-    final minutes = minutesFor(open.map((i) => i.action));
-    final summary = data.activeGoals.isEmpty
-        ? 'Nothing is running yet.'
-        : items.isEmpty
-        ? 'Nothing planned today.'
-        : open.isEmpty
-        ? 'That is today covered.'
-        : '${word[0].toUpperCase()}${word.substring(1)} small '
-              '${open.length == 1 ? 'step' : 'steps'} for today'
-              '${minutes > 0 ? ' · About $minutes minutes' : ''}';
-
     return [
-      Text(summary, style: context.texts.titleLarge),
-      if (done + small > 0)
-        Text(
-          [
-            '$done of $planned completed',
-            if (small > 0) plural(small, 'small step'),
-          ].join(' · '),
-          style: context.texts.bodySmall,
-        ),
-      const SizedBox(height: Gap.m),
+      DailyProgress(items: items),
+      const SizedBox(height: Gap.card),
       ..._welcomeBack(data, planner, items),
       ..._reviewOffer(data),
-      if (open.isNotEmpty) ...[
-        AppCard(
-          borderColor: context.colors.accent,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Start here', style: context.texts.titleMedium),
-              const SizedBox(height: Gap.xs),
-              Text(open.first.action.title),
-              Text(
-                'One step at a time. If today is busy, we can make this easier.',
-                style: context.texts.bodySmall,
-              ),
-              TextButton.icon(
-                onPressed: () => showAdjustSheet(context, open.first.action),
-                icon: const Icon(Icons.auto_awesome_outlined),
-                label: const Text('Get help with this step'),
-              ),
-            ],
+      for (final item in missed)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Gap.card),
+          child: _RecoverCard(
+            item: item,
+            plannedToday: items.any((i) => i.action.id == item.action.id),
           ),
         ),
-        const SizedBox(height: Gap.card),
-      ],
       for (final item in open)
         Padding(
           padding: const EdgeInsets.only(bottom: Gap.card),
           child: ActionCard(key: ValueKey(item.action.id), item: item),
         ),
-      if (missed.isNotEmpty) ...[
-        const SectionTitle('From yesterday'),
-        for (final item in missed)
+      for (final goal in data.activeGoals)
+        if (goal.measure.hasDailyLimit)
           Padding(
             padding: const EdgeInsets.only(bottom: Gap.card),
-            child: _MissedCard(
-              item: item,
-              plannedToday: items.any((i) => i.action.id == item.action.id),
-            ),
+            child: LimitCard(goal: goal),
           ),
-      ],
       if (closed.isNotEmpty) ...[
         TextButton.icon(
           onPressed: () => setState(() => _showDone = !_showDone),
@@ -157,7 +159,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           icon: const Icon(Icons.add),
           label: const Text('Start a resolution'),
         ),
-      ..._resolutions(data, planner),
     ];
   }
 
@@ -321,47 +322,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       ),
     ];
   }
-
-  /// A compact look at each resolution; nobody has to open them every day.
-  List<Widget> _resolutions(AppData data, Planner planner) => [
-    if (data.activeGoals.isNotEmpty) const SectionTitle('Your resolutions'),
-    for (final g in data.activeGoals)
-      Padding(
-        padding: const EdgeInsets.only(bottom: Gap.s),
-        child: AppCard(
-          onTap: () => openGoal(context, g.id),
-          child: Row(
-            children: [
-              ExcludeSemantics(
-                child: Text(goalEmoji(g), style: context.texts.titleLarge),
-              ),
-              const SizedBox(width: Gap.card),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(g.title, style: context.texts.titleSmall),
-                    Text(goalNote(planner, g), style: context.texts.bodySmall),
-                  ],
-                ),
-              ),
-              if (g.measure == Measure.screenTime ||
-                  g.measure == Measure.spending)
-                IconButton(
-                  tooltip: measureAction(g),
-                  icon: const Icon(Icons.edit_note),
-                  onPressed: () => logMeasurement(context, ref, g),
-                ),
-            ],
-          ),
-        ),
-      ),
-  ];
 }
 
-/// Yesterday's unrecorded action: do it, move it, skip it, or log it late.
-class _MissedCard extends ConsumerWidget {
-  const _MissedCard({required this.item, required this.plannedToday});
+/// Yesterday's unrecorded step: make it up today, or record what happened.
+class _RecoverCard extends ConsumerWidget {
+  const _RecoverCard({required this.item, required this.plannedToday});
 
   final DayItem item;
   final bool plannedToday;
@@ -369,42 +334,64 @@ class _MissedCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final actions = ref.read(appProvider.notifier);
-    final today = ref.watch(appProvider.select((d) => d.today));
+    final data = ref.watch(appProvider);
+    // An amount cannot be made up on someone's behalf.
+    final amount =
+        item.goal.kind == GoalKind.target &&
+        item.action.type == TrackingType.targetNumber;
     return AppCard(
+      borderColor: context.colors.warning,
       padding: const EdgeInsets.all(Gap.m),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(item.goal.title, style: context.texts.bodySmall),
+          Text(
+            'Recover yesterday',
+            style: context.texts.titleSmall?.copyWith(
+              color: context.colors.warning,
+            ),
+          ),
           Text(item.action.title, style: context.texts.titleSmall),
+          Text(
+            data.isPro
+                ? item.goal.title
+                : '${item.goal.title} · '
+                      '${data.canRecover ? '1 free recovery this month' : 'Free recovery used this month'}',
+            style: context.texts.bodySmall,
+          ),
+          const SizedBox(height: Gap.s),
           Wrap(
             spacing: Gap.xs,
             children: [
-              if (!plannedToday) ...[
-                TextButton(
-                  onPressed: () =>
-                      actions.move(item.action, from: item.date, to: today),
-                  child: const Text('Do today'),
+              if (!amount)
+                FilledButton(
+                  style: compactButton,
+                  onPressed: () async {
+                    if (!await actions.recover(item.action, item.date) &&
+                        context.mounted) {
+                      context.push('/paywall');
+                    }
+                  },
+                  child: Text(data.canRecover ? 'Recover' : 'Recover with Pro'),
                 ),
-                TextButton(
-                  onPressed: () => showMoveSheet(context, ref, item),
-                  child: const Text('Move'),
-                ),
-              ],
-              TextButton(
-                onPressed: () => showSkipSheet(context, ref, item),
-                child: const Text('Skip'),
-              ),
               TextButton(
                 onPressed: () async {
-                  if (item.goal.kind == GoalKind.target &&
-                      item.action.type == TrackingType.targetNumber) {
+                  if (amount) {
                     openGoal(context, item.goal.id);
                   } else {
                     await actions.toggleDone(item.action, date: item.date);
                   }
                 },
                 child: const Text('I did it yesterday'),
+              ),
+              if (!plannedToday)
+                TextButton(
+                  onPressed: () => showMoveSheet(context, ref, item),
+                  child: const Text('Move'),
+                ),
+              TextButton(
+                onPressed: () => showSkipSheet(context, ref, item),
+                child: const Text('Skip'),
               ),
             ],
           ),

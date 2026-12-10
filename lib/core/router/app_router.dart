@@ -10,7 +10,6 @@ import '../../features/goals/goals_screen.dart';
 import '../../features/home/home_shell.dart';
 import '../../features/onboarding/add_screen.dart';
 import '../../features/onboarding/setup_screen.dart';
-import '../../features/onboarding/start_screen.dart';
 import '../../features/onboarding/welcome_screen.dart';
 import '../../features/paywall/paywall_screen.dart';
 import '../../features/profile/profile_screen.dart';
@@ -32,14 +31,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         ? pendingNextPlan
               ? '/password?next=paywall'
               : '/password'
-        : onboardingDone
+        : onboardingDone || data.goals.isNotEmpty
         ? '/today'
-        : data.goals.isEmpty
-        ? '/welcome'
-        : '/start',
+        : '/welcome',
     routes: [
       GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
-      GoRoute(path: '/start', builder: (_, _) => const StartScreen()),
       GoRoute(path: '/add', builder: (_, _) => const AddScreen()),
       GoRoute(
         path: '/setup',

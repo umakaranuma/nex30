@@ -10,6 +10,7 @@ import '../core/database/local_store.dart';
 import '../core/database/outbox.dart';
 import '../core/utils/dates.dart';
 import '../domain/schedule.dart';
+import '../domain/sprint.dart';
 import '../models/models.dart';
 import '../services/ai.dart';
 import '../services/goal_builder.dart';
@@ -46,6 +47,7 @@ class AppData {
     this.logs = const {},
     this.about = const AboutMe(),
     this.measurements = const {},
+    this.blockers = const {},
     this.timers = const {},
     this.themeMode = ThemeMode.system,
     this.overviewTime,
@@ -76,6 +78,9 @@ class AppData {
   /// Recorded outcomes, keyed by `goalId|yyyy-MM-dd`.
   final Map<String, Measurement> measurements;
 
+  /// What got in the way, keyed by the Monday of that week.
+  final Map<String, List<String>> blockers;
+
   /// Running timers: action id to start time.
   final Map<String, DateTime> timers;
   final ThemeMode themeMode;
@@ -101,6 +106,28 @@ class AppData {
 
   bool get canAddGoal =>
       isPro || activeGoals.length < AppConfig.freeActiveGoals;
+
+  /// Missed days made up in the current month.
+  int get recoveriesUsed {
+    final month = dateKey(today).substring(0, 7);
+    return logs.values
+        .where(
+          (l) =>
+              l.note == recoveredNote &&
+              // The record is for the day before it was made up.
+              dateKey(addDays(l.date, 1)).startsWith(month),
+        )
+        .length;
+  }
+
+  bool get canRecover =>
+      isPro || recoveriesUsed < AppConfig.freeRecoveries;
+
+  Consistency get consistency =>
+      Consistency(planner, measurements: measurements);
+
+  Consistency consistencyOf(Goal goal) =>
+      Consistency(planner, measurements: measurements, only: goal);
 
   int get aiRequestsLeft {
     if (isPro) {
@@ -135,6 +162,7 @@ class AppData {
     Map<String, ActionLog>? logs,
     AboutMe? about,
     Map<String, Measurement>? measurements,
+    Map<String, List<String>>? blockers,
     Map<String, DateTime>? timers,
     ThemeMode? themeMode,
     String? overviewTime,
@@ -154,6 +182,7 @@ class AppData {
     logs: logs ?? this.logs,
     about: about ?? this.about,
     measurements: measurements ?? this.measurements,
+    blockers: blockers ?? this.blockers,
     timers: timers ?? this.timers,
     themeMode: themeMode ?? this.themeMode,
     overviewTime: clearOverview ? null : overviewTime ?? this.overviewTime,
@@ -250,7 +279,7 @@ class AppController extends Notifier<AppData> {
         orElse: () => ThemeMode.system,
       ),
       overviewTime: settings['overview'] as String?,
-      showStreaks: settings['streaks'] as bool? ?? false,
+      showStreaks: settings['streaks'] as bool? ?? true,
       // A simulated purchase must not carry over either.
       profile: profile != null && !fromDemo
           ? Profile.fromJson(Map<String, dynamic>.from(profile))
@@ -263,6 +292,10 @@ class AppController extends Notifier<AppData> {
       ),
       measurements: {
         for (final m in rows('measurements', Measurement.fromJson)) m.key: m,
+      },
+      blockers: {
+        for (final e in (data?['blockers'] as Map? ?? const {}).entries)
+          '${e.key}': [for (final v in e.value as List) '$v'],
       },
       timers: {
         for (final e in timers.entries) e.key: DateTime.parse('${e.value}'),
@@ -285,6 +318,7 @@ class AppController extends Notifier<AppData> {
     'logs': [for (final l in state.logs.values) l.toJson()],
     'about': state.about.toJson(),
     'measurements': [for (final m in state.measurements.values) m.toJson()],
+    'blockers': state.blockers,
   });
 
   /// Someone who never signed in has nothing to queue: sign-in uploads it all.
@@ -616,6 +650,7 @@ class AppController extends Notifier<AppData> {
           .reschedule(
             buildReminders(
               state.planner,
+              weeklyPlanning: state.about.wantsWeeklyPlan,
               overviewTime: state.overviewTime,
               now: _now,
             ),
@@ -632,6 +667,7 @@ class AppController extends Notifier<AppData> {
   Future<void> setAbout(AboutMe about) async {
     state = state.copyWith(about: about);
     await _persist();
+    await _reschedule();
   }
 
   Goal _goalFrom(GoalPlan plan, String id, GoalStatus status) => Goal(
@@ -680,6 +716,43 @@ class AppController extends Notifier<AppData> {
     await _reschedule();
     _syncSoon();
     return goal;
+  }
+
+  /// The weekly check-in's answer to "what got in the way?".
+  Future<void> saveBlockers(DateTime week, List<String> reasons) async {
+    state = state.copyWith(
+      blockers: {...state.blockers, dateKey(weekStart(week)): reasons},
+    );
+    await _persist();
+  }
+
+  /// Makes up a missed day. False when this month's free one is used.
+  Future<bool> recover(GoalAction a, DateTime date) async {
+    if (!state.canRecover) return false;
+    final log = _logOn(a, date);
+    await _saveLog(
+      log.copyWith(
+        status: LogStatus.done,
+        note: recoveredNote,
+        value: switch (a.type) {
+          TrackingType.duration ||
+          TrackingType.targetNumber => math.max(log.value, a.target),
+          _ => log.value,
+        },
+        doneSubTasks: a.type == TrackingType.subTasks
+            ? [for (var i = 0; i < a.subTasks.length; i++) i]
+            : null,
+      ),
+    );
+    return true;
+  }
+
+  /// An optional note on one day's record.
+  Future<void> addNote(GoalAction a, String note, {DateTime? date}) {
+    final log = _logOn(a, date);
+    // The marker for a made-up day stays.
+    if (log.note == recoveredNote) return Future.value();
+    return _saveLog(log.copyWith(note: _clip(note.trim(), 200)));
   }
 
   /// Keeps resolutions for another time: no plan, no daily steps, no limit.
@@ -1068,6 +1141,22 @@ class AppController extends Notifier<AppData> {
         : await _pretend(() => demoPlan(answers));
     // A follow-up question is not charged.
     if (result.plan != null) await _countAi();
+    return result;
+  }
+
+  /// Plain words to a few small habits, for the person to accept or not.
+  Future<List<Habit>> aiBreakdown(String text) async {
+    _requireAi();
+    final about = state.about;
+    final minutes = about.minutes ?? 15;
+    final result = _remote != null
+        ? await _remote!.breakdown(
+            text,
+            minutes,
+            about.difficulties.join(', '),
+          )
+        : await _pretend(() => demoBreakdown(text, minutes));
+    if (result.isNotEmpty) await _countAi();
     return result;
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import 'package:go_router/go_router.dart';
 
+import '../../models/models.dart';
 import '../../services/supabase_service.dart';
 import '../theme/app_theme.dart';
 
@@ -36,6 +37,28 @@ class AppCard extends StatelessWidget {
     );
   }
 }
+
+IconData areaIcon(LifeArea area) => switch (area) {
+  LifeArea.digital => Icons.smartphone,
+  LifeArea.learning => Icons.menu_book,
+  LifeArea.confidence => Icons.checkroom,
+  LifeArea.money => Icons.attach_money,
+  LifeArea.wellbeing => Icons.favorite_outline,
+  LifeArea.fitness => Icons.fitness_center,
+  LifeArea.relationships => Icons.people_outline,
+  LifeArea.career => Icons.work_outline,
+  LifeArea.other => Icons.auto_awesome,
+};
+
+IconData goalIcon(Goal goal) =>
+    goal.resolution == 'smoking' ? Icons.smoke_free : areaIcon(goal.area);
+
+Color areaColor(AppColors c, LifeArea area) => switch (area) {
+  LifeArea.digital => c.warning,
+  LifeArea.wellbeing || LifeArea.confidence => c.danger,
+  LifeArea.fitness || LifeArea.money || LifeArea.relationships => c.primary,
+  LifeArea.learning || LifeArea.career || LifeArea.other => c.accent,
+};
 
 class IconTile extends StatelessWidget {
   const IconTile(this.icon, {super.key, required this.color});
@@ -77,11 +100,13 @@ class Pill extends StatelessWidget {
           Icon(icon, size: 14, color: color),
           const SizedBox(width: Gap.xs),
         ],
-        Text(
-          text,
-          style: context.texts.labelMedium?.copyWith(
-            color: color,
-            fontWeight: FontWeight.w700,
+        Flexible(
+          child: Text(
+            text,
+            style: context.texts.labelMedium?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],

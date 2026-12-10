@@ -36,7 +36,8 @@ enum LifeArea {
   learning('Learning', '📚'),
   confidence('Appearance and confidence', '👔'),
   money('Money', '💰'),
-  wellbeing('Wellbeing', '🌿'),
+  wellbeing('Health', '💚'),
+  fitness('Fitness', '🏋️'),
   relationships('Relationships', '🤝'),
   career('Career', '💼'),
   other('Something else', '✨');
@@ -66,10 +67,16 @@ enum Measure {
   /// Amount spent per day.
   spending,
 
+  /// How many times a day, to stay at or under the person's own number.
+  count,
+
   /// Optional 1-5 answers.
   selfCheck,
   confidence,
   reflection;
+
+  /// The limit applies to each day on its own.
+  bool get hasDailyLimit => this == screenTime || this == count;
 
   bool get isRating =>
       this == selfCheck || this == confidence || this == reflection;
@@ -95,6 +102,15 @@ class Milestone {
       Milestone(j['title'] as String, doneOn: _date(j['done_on']));
 }
 
+/// The ways someone can ask to be supported. Each one changes the app.
+abstract final class Support {
+  static const reminders = 'Gentle daily reminders';
+  static const steps = 'Clear bite-size steps';
+  static const weekly = 'Sunday weekly planning';
+  static const reviews = 'AI progress reviews';
+  static const all = [reminders, steps, weekly, reviews];
+}
+
 /// What onboarding learned about the person.
 class AboutMe {
   const AboutMe({
@@ -114,7 +130,14 @@ class AboutMe {
   final List<String> support;
 
   bool get overloaded => difficulties.contains('Taking on too much');
-  bool get wantsReminders => support.contains('Gentle reminders');
+  bool get busy => overloaded || difficulties.contains('Busy schedule');
+  bool get forgets => difficulties.contains('Forgetting');
+  bool get lowEnergy => difficulties.contains('Low energy');
+  bool get unsureOfSteps => difficulties.contains('Unclear steps');
+  bool get wantsReminders => support.contains(Support.reminders);
+  bool get wantsSteps => support.contains(Support.steps);
+  bool get wantsWeeklyPlan => support.contains(Support.weekly);
+  bool get wantsReviews => support.contains(Support.reviews);
 
   Map<String, dynamic> toJson() => {
     'areas': [for (final a in areas) a.name],
@@ -695,6 +718,9 @@ class ActionLog {
     String? note,
   }) {
     final next = status ?? this.status;
+    // A note written before anything happened stays. A reason or marker tied
+    // to an earlier status does not outlive it.
+    final stale = next != this.status && this.status != LogStatus.open;
     return ActionLog(
       id: id,
       actionId: actionId,
@@ -704,7 +730,9 @@ class ActionLog {
       doneSubTasks: doneSubTasks ?? this.doneSubTasks,
       status: next,
       movedTo: next == LogStatus.moved ? movedTo ?? this.movedTo : null,
-      note: next == LogStatus.skipped ? note ?? this.note : null,
+      note: next == LogStatus.moved
+          ? null
+          : note ?? (stale ? null : this.note),
     );
   }
 
