@@ -8,9 +8,12 @@ import '../../core/utils/dates.dart';
 import '../../core/widgets/labels.dart';
 import '../../core/widgets/pickers.dart';
 import '../../core/widgets/ui.dart';
+import '../../domain/catalog.dart';
 import '../../domain/schedule.dart';
 import '../../models/models.dart';
 import '../../state/app_controller.dart';
+import '../onboarding/setup_screen.dart';
+import '../progress/resolution_progress.dart';
 import 'action_editor.dart';
 import 'adjust_sheet.dart';
 
@@ -53,6 +56,84 @@ class GoalDetailScreen extends ConsumerWidget {
     await ref.read(appProvider.notifier).updateAction(a, draft);
   }
 
+  /// With several steps, ask which one feels heavy.
+  Future<void> _makeEasier(
+    BuildContext context,
+    List<GoalAction> actions,
+  ) async {
+    final action = actions.length == 1
+        ? actions.first
+        : await showAppSheet<GoalAction>(
+            context,
+            (sheet) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Which one?', style: sheet.texts.titleLarge),
+                for (final a in actions)
+                  ListTile(
+                    title: Text(a.title),
+                    onTap: () => Navigator.pop(sheet, a),
+                  ),
+              ],
+            ),
+          );
+    if (action != null && context.mounted) {
+      await showAdjustSheet(context, action);
+    }
+  }
+
+  Future<void> _editOutcome(
+    BuildContext context,
+    WidgetRef ref,
+    Goal goal,
+  ) async {
+    final text = await askText(
+      context,
+      title: 'My outcome',
+      initial: goal.outcome,
+      maxLength: 200,
+    );
+    if (text == null) return;
+    await ref
+        .read(appProvider.notifier)
+        .updateGoal(goal.copyWith(outcome: text));
+  }
+
+  /// The next seven days for this resolution only.
+  List<Widget> _schedule(
+    BuildContext context,
+    AppData data,
+    Planner planner,
+    Goal goal,
+  ) {
+    final rows = <Widget>[];
+    for (var i = 0; i < 7; i++) {
+      final day = addDays(data.today, i);
+      final titles = [
+        for (final a in planner.actionsOf(goal))
+          if (planner.isPlanned(goal, a, day)) a.title,
+      ];
+      if (titles.isEmpty) continue;
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: Gap.s),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(dayLabel(day, data.today), style: context.texts.bodySmall),
+              Text(titles.join(', ')),
+            ],
+          ),
+        ),
+      );
+    }
+    return [
+      const SectionTitle('My schedule'),
+      if (rows.isEmpty) const Text('Nothing in the next seven days.'),
+      ...rows,
+    ];
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(appProvider);
@@ -71,7 +152,7 @@ class GoalDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         actions: [
           PopupMenuButton<String>(
-            tooltip: 'Goal options',
+            tooltip: 'Resolution options',
             onSelected: (choice) async {
               switch (choice) {
                 case 'finish':
@@ -79,7 +160,7 @@ class GoalDetailScreen extends ConsumerWidget {
                 case 'delete':
                   final yes = await confirm(
                     context,
-                    title: 'Delete this goal?',
+                    title: 'Delete this resolution?',
                     message: 'Its actions and history are removed for good.',
                     action: 'Delete',
                   );
@@ -89,12 +170,13 @@ class GoalDetailScreen extends ConsumerWidget {
               }
             },
             itemBuilder: (_) => [
-              if (goal.status != GoalStatus.done)
+              if (goal.status == GoalStatus.active ||
+                  goal.status == GoalStatus.paused)
                 const PopupMenuItem(
                   value: 'finish',
-                  child: Text('Mark goal finished'),
+                  child: Text('Mark finished'),
                 ),
-              const PopupMenuItem(value: 'delete', child: Text('Delete goal')),
+              const PopupMenuItem(value: 'delete', child: Text('Delete')),
             ],
           ),
         ],
@@ -102,129 +184,200 @@ class GoalDetailScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(Gap.m),
         children: [
-          Text(goal.kind.label, style: context.texts.bodySmall),
+          Text(
+            '${goal.area.emoji}  ${goal.area.label}',
+            style: context.texts.bodySmall,
+          ),
           Text(goal.title, style: context.texts.headlineSmall),
-          Text(goalFact(planner, goal)),
-          if (goal.deadline != null)
-            Text(
-              'Target date: ${DateFormat('d MMM y').format(goal.deadline!)}',
-            ),
-          if (data.showStreaks && goal.kind == GoalKind.routine)
-            Text(
-              '${plural(planner.activeWeeks(goal), 'week')} in a row with '
-              'activity',
-              style: context.texts.bodySmall,
-            ),
-          if (goal.kind == GoalKind.target && target != null) ...[
+          if (goal.status == GoalStatus.later) ...[
             const SizedBox(height: Gap.s),
-            LinearProgressIndicator(
-              value: target > 0 ? (total / target).clamp(0, 1) : 0,
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(99),
-              backgroundColor: context.colors.border,
-            ),
-            const SizedBox(height: Gap.xs),
-            Text(
-              total >= target
-                  ? 'Target reached.'
-                  : '${withUnit(target - total, goal.unit)} to go',
-              style: context.texts.bodySmall,
-            ),
-          ],
-          const SizedBox(height: Gap.m),
-          if (goal.status != GoalStatus.active)
+            const Text('Saved for later. It has no daily steps yet.'),
+            const SizedBox(height: Gap.s),
             FilledButton.icon(
-              onPressed: () async {
-                final ok = await controller.setStatus(goal, GoalStatus.active);
-                if (!ok && context.mounted) context.push('/paywall');
+              onPressed: () {
+                if (!data.canAddGoal) {
+                  context.push('/paywall');
+                  return;
+                }
+                context.pushReplacement(
+                  '/setup',
+                  extra: [SetupRequest(resolutionFor(goal), goalId: goal.id)],
+                );
               },
               icon: const Icon(Icons.play_arrow),
-              label: Text(
-                goal.status == GoalStatus.paused
-                    ? 'Resume goal'
-                    : 'Reopen goal',
-              ),
-            )
-          else
-            OutlinedButton.icon(
-              onPressed: () => controller.setStatus(goal, GoalStatus.paused),
-              icon: const Icon(Icons.pause),
-              label: const Text('Pause goal'),
+              label: const Text('Make my plan'),
             ),
-          SectionTitle(project ? 'Tasks' : 'Plan'),
-          for (final a in actions)
-            Padding(
-              padding: const EdgeInsets.only(bottom: Gap.s),
-              child: AppCard(
-                onTap: () => _edit(context, ref, goal, a),
-                child: Row(
-                  children: [
-                    if (project)
-                      Checkbox(
-                        value: planner.isFinished(a),
-                        semanticLabel: 'Complete ${a.title}',
-                        onChanged: (_) => _toggleTask(controller, planner, a),
-                      )
-                    else
-                      Icon(Icons.repeat, color: context.colors.textMuted),
-                    const SizedBox(width: Gap.card),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(a.title, style: context.texts.titleSmall),
+          ] else ...[
+            const SectionTitle('My outcome'),
+            AppCard(
+              padding: const EdgeInsets.all(Gap.m),
+              onTap: () => _editOutcome(context, ref, goal),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          goal.outcome.isEmpty
+                              ? 'What would success look like?'
+                              : goal.outcome,
+                        ),
+                        if (goal.deadline != null)
                           Text(
-                            [
-                              if (a.minutes != null) '${a.minutes} min',
-                              scheduleLabel(a.weekdays, a.perWeek),
-                              if (a.reminderTime != null)
-                                'reminder ${a.reminderTime}',
-                              if (a.smallTitle != null)
-                                'busy day: ${a.smallTitle}',
-                            ].join(' · '),
+                            'Target date: '
+                            '${DateFormat('d MMM y').format(goal.deadline!)}',
                             style: context.texts.bodySmall,
                           ),
-                        ],
-                      ),
-                    ),
-                    PopupMenuButton<String>(
-                      tooltip: 'Options for ${a.title}',
-                      onSelected: (choice) async {
-                        switch (choice) {
-                          case 'edit':
-                            await _edit(context, ref, goal, a);
-                          case 'easier':
-                            await showAdjustSheet(context, a);
-                          case 'delete':
-                            final yes = await confirm(
-                              context,
-                              title: 'Delete this action?',
-                              message: 'Its history is removed too.',
-                              action: 'Delete',
-                            );
-                            if (yes) await controller.deleteAction(a);
-                        }
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'edit', child: Text('Edit')),
-                        PopupMenuItem(
-                          value: 'easier',
-                          child: Text('Make this easier'),
-                        ),
-                        PopupMenuItem(value: 'delete', child: Text('Delete')),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  const Icon(
+                    Icons.edit_outlined,
+                    semanticLabel: 'Edit my outcome',
+                  ),
+                ],
               ),
             ),
-          if (actions.length < _maxActions)
-            TextButton.icon(
-              onPressed: () => _add(context, ref, goal),
-              icon: const Icon(Icons.add),
-              label: Text(project ? 'Add task' : 'Add action'),
-            ),
-          if (!project) ..._history(context, data, planner, goal, actions),
+            SectionTitle(project ? 'My tasks' : 'My chosen steps'),
+            for (final a in actions)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Gap.s),
+                child: AppCard(
+                  onTap: () => _edit(context, ref, goal, a),
+                  child: Row(
+                    children: [
+                      if (project)
+                        Checkbox(
+                          value: planner.isFinished(a),
+                          semanticLabel: 'Complete ${a.title}',
+                          onChanged: (_) => _toggleTask(controller, planner, a),
+                        )
+                      else
+                        Icon(Icons.repeat, color: context.colors.textMuted),
+                      const SizedBox(width: Gap.card),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(a.title, style: context.texts.titleSmall),
+                            Text(
+                              [
+                                if (a.minutes != null) '${a.minutes} min',
+                                scheduleLabel(
+                                  a.weekdays,
+                                  a.perWeek,
+                                  monthly: a.monthly,
+                                ),
+                                if (a.reminderTime != null)
+                                  'reminder ${a.reminderTime}',
+                                if (a.smallTitle != null)
+                                  'busy day: ${a.smallTitle}',
+                              ].join(' · '),
+                              style: context.texts.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Options for ${a.title}',
+                        onSelected: (choice) async {
+                          switch (choice) {
+                            case 'edit':
+                              await _edit(context, ref, goal, a);
+                            case 'easier':
+                              await showAdjustSheet(context, a);
+                            case 'delete':
+                              final yes = await confirm(
+                                context,
+                                title: 'Delete this action?',
+                                message: 'Its history is removed too.',
+                                action: 'Delete',
+                              );
+                              if (yes) await controller.deleteAction(a);
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: Text('Edit')),
+                          PopupMenuItem(
+                            value: 'easier',
+                            child: Text('Make this easier'),
+                          ),
+                          PopupMenuItem(value: 'delete', child: Text('Delete')),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (actions.length < _maxActions)
+              TextButton.icon(
+                onPressed: () => _add(context, ref, goal),
+                icon: const Icon(Icons.add),
+                label: Text(project ? 'Add task' : 'Add action'),
+              ),
+            if (goal.milestones.isNotEmpty) ...[
+              const SectionTitle('Milestones'),
+              for (var i = 0; i < goal.milestones.length; i++)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(goal.milestones[i].title),
+                  value: goal.milestones[i].done,
+                  onChanged: (_) => controller.toggleMilestone(goal, i),
+                ),
+            ],
+            if (goal.isActive) ..._schedule(context, data, planner, goal),
+            const SectionTitle('My progress'),
+            if (goal.kind == GoalKind.target && target != null) ...[
+              LinearProgressIndicator(
+                value: target > 0 ? (total / target).clamp(0, 1) : 0,
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(99),
+                backgroundColor: context.colors.border,
+                semanticsLabel: goalFact(planner, goal),
+              ),
+              const SizedBox(height: Gap.xs),
+              Text(
+                total >= target
+                    ? 'Target reached.'
+                    : '${withUnit(target - total, goal.unit)} to go',
+                style: context.texts.bodySmall,
+              ),
+            ],
+            ResolutionProgress(goal: goal),
+            const SectionTitle('Adjust plan'),
+            if (goal.status != GoalStatus.active)
+              FilledButton.icon(
+                onPressed: () async {
+                  final ok = await controller.setStatus(
+                    goal,
+                    GoalStatus.active,
+                  );
+                  if (!ok && context.mounted) context.push('/paywall');
+                },
+                icon: const Icon(Icons.play_arrow),
+                label: Text(
+                  goal.status == GoalStatus.paused
+                      ? 'Resume resolution'
+                      : 'Reopen resolution',
+                ),
+              )
+            else ...[
+              if (!project && actions.isNotEmpty)
+                FilledButton.icon(
+                  onPressed: () => _makeEasier(context, actions),
+                  icon: const Icon(Icons.tune),
+                  label: const Text('Make this easier'),
+                ),
+              OutlinedButton.icon(
+                onPressed: () => controller.setStatus(goal, GoalStatus.paused),
+                icon: const Icon(Icons.pause),
+                label: const Text('Pause resolution'),
+              ),
+            ],
+            if (!project) ..._history(context, data, planner, goal, actions),
+          ],
         ],
       ),
     );
@@ -256,7 +409,10 @@ class GoalDetailScreen extends ConsumerWidget {
       if (day.isBefore(goal.startDate)) break;
       for (final a in actions) {
         final log = planner.log(a, day);
-        final due = a.hasFixedDays && a.weekdays.contains(day.weekday);
+        final due =
+            a.hasFixedDays &&
+            a.weekdays.contains(day.weekday) &&
+            (!a.monthly || day.day <= 7);
         // Flexible schedules have no fixed days, so every day can be edited.
         if (log == null && a.hasFixedDays && !due) continue;
         rows.add(_HistoryRow(goal: goal, action: a, date: day, log: log));
@@ -291,7 +447,9 @@ class _HistoryRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final today = ref.watch(appProvider.select((d) => d.today));
     final controller = ref.read(appProvider.notifier);
-    final target = goal.kind == GoalKind.target;
+    final target =
+        goal.kind == GoalKind.target &&
+        action.type == TrackingType.targetNumber;
     final label = '${dayLabel(date, today)} · ${action.title}';
     return ListTile(
       contentPadding: EdgeInsets.zero,

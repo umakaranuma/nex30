@@ -14,7 +14,7 @@ void main() {
     (ThemeMode.light, 1.0),
     (ThemeMode.light, 1.6),
   ]) {
-    testWidgets('first goal to weekly review (${mode.name}, text x$scale)', (
+    testWidgets('onboarding to weekly review (${mode.name}, text x$scale)', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(360, 740);
@@ -90,96 +90,128 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      // No sign-in wall: the first screen asks about the goal.
-      expect(find.text('What do you want to achieve?'), findsOneWidget);
-      await tester.enterText(
-        find.byKey(const Key('goal-field')),
-        'I want to improve my English.',
+      Future<void> aiWait() async {
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+      }
+
+      // No sign-in wall: it starts by getting to know the person.
+      expect(
+        find.text('What would you like to improve this year?'),
+        findsOneWidget,
       );
+      for (final area in ['Digital balance', 'Learning', 'Money']) {
+        await tap(find.textContaining(area));
+      }
       await tap(find.text('Continue'));
+      await tap(find.text('Reduce phone screen time'));
+      await tap(find.text('Improve my English'));
+      await tap(find.text('Manage my money'));
+      await tap(find.text('Continue'));
+      await tap(find.text('Forgetting'));
+      await tap(find.text('Continue'));
+      await tap(find.text('20 minutes'));
+      await tap(find.text('Continue'));
+      await tap(find.text('Clear daily steps'));
+      await tap(find.text('Continue'));
+      expect(find.text('Which would you like to start with?'), findsOneWidget);
+      await tap(find.text('Help me choose'));
+      await clearMessages();
+      await tap(find.text('Plan these'));
 
-      // The AI asks one question, then proposes.
-      await tap(find.text('Help me make a plan'));
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pumpAndSettle();
+      // Each resolution asks its own questions and offers its own plan.
+      await tap(find.text('About 5 hours'));
+      await tap(find.text('3 hours'));
+      await tap(find.text('See my options'));
+      expect(find.text('Which first step feels manageable?'), findsOneWidget);
+      await tap(find.text('Start this plan'));
+
+      await tap(find.text('Some basics'));
+      await tap(find.text('3 days'));
+      await tap(find.text('See my options'));
+      await tap(find.textContaining('Suggest steps'));
+      await aiWait();
       await tap(find.text('Speaking'));
-      await tap(find.text('Help me make a plan'));
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pumpAndSettle();
-      expect(find.text('Your starting plan'), findsOneWidget);
-      await tap(find.text('Start goal'));
+      await aiWait();
+      await clearMessages();
+      await tap(find.text('Start this plan'));
 
-      expect(find.text('You have one small step today.'), findsOneWidget);
+      // Today: a short list with an honest time estimate.
+      expect(find.text('Monday, 4 January'), findsOneWidget);
+      expect(
+        find.textContaining('Three small steps for today'),
+        findsOneWidget,
+      );
       await tap(find.text('No thanks'));
+      await toTop();
 
       // Busy day: the smaller step is recorded as exactly that.
-      await tap(find.text('Smaller step'));
+      await tap(find.byTooltip('More for Phone-free meal'));
+      await tap(find.text('Make it smaller'));
       await tap(find.text('I did the small step'));
-      expect(find.text('0 of 1 completed · 1 small step'), findsOneWidget);
-      await tap(find.text('Completed and skipped (1)'));
-      expect(find.textContaining('Small step completed'), findsOneWidget);
-      await tap(find.byIcon(Icons.undo));
+      await toTop();
+      expect(find.text('0 of 3 completed · 1 small step'), findsOneWidget);
       await tap(find.text('Done'));
-      expect(find.text('1 of 1 completed'), findsOneWidget);
-
-      // A savings goal and a project.
-      await tap(find.text('Goals'));
-      await tap(find.text('New goal'));
-      await tap(find.text('Save money'));
-      await tap(find.text('Continue'));
-      await enter(find.byKey(const Key('target-amount')), '50000');
-      await enter(find.byKey(const Key('target-unit')), 'LKR');
-      await tap(find.text('Show my plan'));
-      await tap(find.text('Start goal'));
-      await tap(find.text('Add amount'));
-      await tester.enterText(find.byKey(const Key('amount-field')), '8000');
-      await tap(find.text('Add'));
-
-      await tap(find.text('Goals'));
-      expect(find.text('LKR 8,000 of LKR 50,000'), findsOneWidget);
-      await tap(find.text('New goal'));
-      await tap(find.text('Choose a template'));
-      await tap(find.text('Work'));
-      await tap(find.widgetWithText(ListTile, 'Publish an app'));
-      await tap(find.text('Start goal'));
-      expect(find.text('Complete task'), findsWidgets);
-
-      // Move and make easier from a card.
+      await toTop();
+      await tap(find.byTooltip('More for Study English'));
       await tap(find.text('Move'));
       await tap(find.text('Tomorrow'));
-      await toTop();
-      await tap(find.text('This week'));
-      await scroll();
-      await toTop();
-      await tap(
-        find.descendant(
-          of: find.byType(SegmentedButton<bool>),
-          matching: find.text('Today'),
-        ),
-      );
 
-      // A fourth goal meets the free limit.
-      await tap(find.text('Goals'));
-      await tap(find.text('New goal'));
+      // A glance at each resolution, and one result logged.
+      await scroll();
+      expect(find.text('Your resolutions'), findsOneWidget);
+      expect(find.text('Next milestone: Finish lesson one'), findsOneWidget);
+      await tap(find.byTooltip('Log screen time'));
+      await tester.enterText(find.byKey(const Key('amount-field')), '4');
+      await tap(find.text('Add'));
+      await clearMessages();
+
+      // The one saved for later gets its plan when they are ready.
+      await tap(find.text('Resolutions'));
+      await tap(find.text('Manage my money'));
+      await tap(find.text('Make my plan'));
+      await tap(find.text('Save more'));
+      await enter(find.byKey(const ValueKey('q-amount')), '50000');
+      await enter(find.byKey(const ValueKey('q-currency')), 'LKR');
+      await tap(find.text('See my options'));
+      await tap(find.text('Start this plan'));
+
+      await tap(find.text('My Week'));
+      expect(find.textContaining('over the next seven days'), findsOneWidget);
+      await scroll();
+
+      // A fourth resolution meets the free limit.
+      await tap(find.text('Resolutions'));
+      await tap(find.text('Add'));
+      await tap(find.text('Take care of my appearance'));
       expect(find.text('Start 7-Day Free Trial'), findsOneWidget);
       await tap(find.byType(CloseButton));
-
-      // Goal page: plan, history, adjust.
-      await tap(find.text('Improve my English'));
-      await scroll();
-      await tap(find.byTooltip('Options for Speak about your day'));
-      await tap(find.text('Make this easier'));
-      await tap(find.text('Suggest for me'));
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pumpAndSettle();
-      await tap(find.text('Use this'));
       await tap(find.byType(BackButton));
 
+      // One resolution: outcome, steps, schedule, progress, adjust.
+      await toTop();
+      await tap(find.text('Improve my English'));
+      expect(find.text('My outcome'), findsOneWidget);
+      await tap(find.text('Make this easier'));
+      await tap(find.widgetWithText(ListTile, 'Study English'));
+      await tap(find.text('Suggest for me'));
+      await aiWait();
+      await tap(find.text('Use this'));
       await clearMessages();
+      await tap(find.byType(BackButton));
+
+      // The weekly conversation shows changes before making them.
       await tap(find.text('Progress'));
+      expect(find.text('Following my plan'), findsWidgets);
       await tap(find.text('Review my week'));
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pumpAndSettle();
+      await tap(find.text('Continue'));
+      await tap(find.text('Difficult'));
+      await tap(find.text('Continue'));
+      expect(find.text('Current plan'), findsWidgets);
+      await tap(find.textContaining('Review my progress'));
+      await aiWait();
+      await tap(find.text('Accept changes'));
+      await clearMessages();
       await tap(find.text('View details'));
       await scroll();
 
@@ -192,7 +224,7 @@ void main() {
       await tester.pumpAndSettle();
       await tap(find.text('Today'));
       expect(find.text('Welcome back'), findsOneWidget);
-      await tap(find.text('Adjust my plan'));
+      await tap(find.text('Make this easier'));
       expect(find.text('Save changes'), findsOneWidget);
       // The system back button closes the sheet.
       await tester.binding.handlePopRoute();

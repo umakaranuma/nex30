@@ -11,7 +11,8 @@ class SyncOp {
 
   final String table;
 
-  /// Row identity: the id, or `habitId|date` for daily logs.
+  /// Row identity: the id, or `ownerId|date` for daily logs and
+  /// measurements.
   final String key;
   final Map<String, dynamic> row;
   final bool isDelete;

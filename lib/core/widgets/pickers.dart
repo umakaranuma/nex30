@@ -203,6 +203,69 @@ Future<T?> runAi<T>(
   return null;
 }
 
+/// Asks for a short piece of text. Returns null when dismissed or left empty.
+Future<String?> askText(
+  BuildContext context, {
+  required String title,
+  String initial = '',
+  int maxLength = 80,
+}) async {
+  final text = await showAppSheet<String>(
+    context,
+    (_) => _TextSheet(title: title, initial: initial, maxLength: maxLength),
+  );
+  final trimmed = text?.trim() ?? '';
+  return trimmed.isEmpty ? null : trimmed;
+}
+
+class _TextSheet extends StatefulWidget {
+  const _TextSheet({
+    required this.title,
+    required this.initial,
+    required this.maxLength,
+  });
+
+  final String title;
+  final String initial;
+  final int maxLength;
+
+  @override
+  State<_TextSheet> createState() => _TextSheetState();
+}
+
+class _TextSheetState extends State<_TextSheet> {
+  late final _text = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(widget.title, style: context.texts.titleLarge),
+      const SizedBox(height: Gap.s),
+      TextField(
+        controller: _text,
+        maxLength: widget.maxLength,
+        minLines: 1,
+        maxLines: 3,
+        autofocus: true,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(counterText: ''),
+      ),
+      const SizedBox(height: Gap.m),
+      PrimaryButton(
+        label: 'Save',
+        onPressed: () => Navigator.pop(context, _text.text),
+      ),
+    ],
+  );
+}
+
 /// A sheet that scrolls and stays above the keyboard.
 Future<T?> showAppSheet<T>(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<T>(

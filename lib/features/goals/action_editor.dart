@@ -49,6 +49,7 @@ class _ActionEditorState extends State<_ActionEditor> {
   late List<int> _weekdays = _was?.weekdays ?? const [];
   late int _perWeek = _was?.perWeek ?? 7;
   late String? _reminder = _was?.reminderTime;
+  late bool _monthly = _was?.monthly ?? false;
 
   bool get _isTimed => _was?.type == TrackingType.duration;
   bool get _isCounted =>
@@ -108,7 +109,10 @@ class _ActionEditorState extends State<_ActionEditor> {
         ? TrackingType.subTasks
         : _isCounted
         ? TrackingType.targetNumber
-        : widget.kind == GoalKind.routine && minutes != null
+        // A tick-off action keeps its tick, even with a time estimate.
+        : widget.kind == GoalKind.routine &&
+              minutes != null &&
+              (_was == null || _was.type == TrackingType.duration)
         ? TrackingType.duration
         : TrackingType.yesNo;
     Navigator.pop(
@@ -138,6 +142,7 @@ class _ActionEditorState extends State<_ActionEditor> {
         weekdays: _weekdays,
         perWeek: _weekdays.isEmpty ? _perWeek : _weekdays.length,
         reminderTime: _reminder,
+        monthly: _monthly && _weekdays.isNotEmpty,
       ),
     );
   }
@@ -246,6 +251,13 @@ class _ActionEditorState extends State<_ActionEditor> {
               _perWeek = n;
             }),
           ),
+          if (_weekdays.isNotEmpty)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Only once a month'),
+              value: _monthly,
+              onChanged: (on) => setState(() => _monthly = on),
+            ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.notifications_outlined),

@@ -14,6 +14,11 @@ import '../../state/app_controller.dart';
 import '../goals/adjust_sheet.dart';
 import 'today_sheets.dart';
 
+/// Whether this action is how a target goal's total grows.
+bool _addsAmount(DayItem item) =>
+    item.goal.kind == GoalKind.target &&
+    item.action.type == TrackingType.targetNumber;
+
 /// "2 of 3 this week", "LKR 8,000 of 50,000", "Task 2 of 5".
 String _progressLine(AppData data, DayItem item) {
   final p = data.planner;
@@ -48,7 +53,7 @@ class ActionCard extends ConsumerWidget {
     final meta = [
       if (action.minutes != null) '${action.minutes} min',
       _progressLine(data, item),
-      if (partial && item.goal.kind != GoalKind.target)
+      if (partial && !_addsAmount(item))
         logSummary(action, log, item.goal.kind),
     ].join(' · ');
 
@@ -59,11 +64,7 @@ class ActionCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(
-                goalIcon(item.goal),
-                size: 18,
-                color: context.colors.textMuted,
-              ),
+              ExcludeSemantics(child: Text(goalEmoji(item.goal))),
               const SizedBox(width: Gap.s),
               Expanded(
                 child: Text(item.goal.title, style: context.texts.bodySmall),
@@ -73,6 +74,10 @@ class ActionCard extends ConsumerWidget {
                 icon: const Icon(Icons.more_horiz),
                 onSelected: (choice) async {
                   switch (choice) {
+                    case 'smaller':
+                      await showSmallerStep(context, item);
+                    case 'move':
+                      await showMoveSheet(context, ref, item);
                     case 'skip':
                       await showSkipSheet(context, ref, item);
                     case 'easier':
@@ -84,18 +89,34 @@ class ActionCard extends ConsumerWidget {
                           .read(appProvider.notifier)
                           .setStatus(item.goal, GoalStatus.paused);
                       if (context.mounted) {
-                        showMessage(context, 'Paused. Resume it from Goals.');
+                        showMessage(
+                          context,
+                          'Paused. Resume it from My Resolutions.',
+                        );
                       }
                   }
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'skip', child: Text('Skip today')),
-                  PopupMenuItem(
+                itemBuilder: (_) => [
+                  if (!_addsAmount(item))
+                    const PopupMenuItem(
+                      value: 'smaller',
+                      child: Text('Make it smaller'),
+                    ),
+                  if (!(item.log?.hasEffort ?? false))
+                    const PopupMenuItem(value: 'move', child: Text('Move')),
+                  const PopupMenuItem(value: 'skip', child: Text('Skip today')),
+                  const PopupMenuItem(
                     value: 'easier',
                     child: Text('Make this easier'),
                   ),
-                  PopupMenuItem(value: 'open', child: Text('Open goal')),
-                  PopupMenuItem(value: 'pause', child: Text('Pause goal')),
+                  const PopupMenuItem(
+                    value: 'open',
+                    child: Text('Open resolution'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'pause',
+                    child: Text('Pause resolution'),
+                  ),
                 ],
               ),
             ],
@@ -145,9 +166,7 @@ class _ControlsState extends ConsumerState<_Controls> {
 
   Future<void> _add() async {
     final a = widget.item.action;
-    final unit = widget.item.goal.kind == GoalKind.target
-        ? widget.item.goal.unit
-        : a.unit;
+    final unit = _addsAmount(widget.item) ? widget.item.goal.unit : a.unit;
     final amount = await askAmount(context, title: 'Add amount', unit: unit);
     if (amount == null) return;
     await ref
@@ -188,7 +207,7 @@ class _ControlsState extends ConsumerState<_Controls> {
     final started0 = item.log?.hasEffort ?? false;
 
     final primary = <Widget>[
-      if (item.goal.kind == GoalKind.target)
+      if (_addsAmount(item))
         FilledButton.icon(
           style: compactButton,
           onPressed: _add,
@@ -204,8 +223,8 @@ class _ControlsState extends ConsumerState<_Controls> {
             clock != null
                 ? 'Stop · $clock left'
                 : started0
-                ? 'Continue timer'
-                : 'Start timer',
+                ? 'Continue'
+                : 'Start',
           ),
         ),
         if (clock == null)
@@ -228,19 +247,7 @@ class _ControlsState extends ConsumerState<_Controls> {
       spacing: Gap.s,
       runSpacing: Gap.xs,
       crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        ...primary,
-        if (clock == null && item.goal.kind != GoalKind.target)
-          TextButton(
-            onPressed: () => showSmallerStep(context, item),
-            child: const Text('Smaller step'),
-          ),
-        if (clock == null && !(item.log?.hasEffort ?? false))
-          TextButton(
-            onPressed: () => showMoveSheet(context, ref, item),
-            child: const Text('Move'),
-          ),
-      ],
+      children: primary,
     );
   }
 }
@@ -317,7 +324,7 @@ class DoneTile extends ConsumerWidget {
                     ],
                   ),
                 ),
-                if (item.goal.kind == GoalKind.target)
+                if (_addsAmount(item))
                   IconButton(
                     tooltip: 'Add more',
                     icon: const Icon(Icons.add),

@@ -24,7 +24,7 @@ class ProfileScreen extends ConsumerWidget {
       title: 'Sign out?',
       message: unsynced > 0
           ? '$unsynced changes have not synced and will be lost.'
-          : 'Your goals are removed from this phone and stay in your account.',
+          : 'Your resolutions are removed from this phone and stay in your account.',
       action: 'Sign out',
     );
     if (!yes) return;
@@ -43,10 +43,10 @@ class ProfileScreen extends ConsumerWidget {
       context,
       title: account ? 'Delete your account?' : 'Erase everything?',
       message: account
-          ? 'Your goals and history are erased permanently. This does not '
+          ? 'Your resolutions and history are erased permanently. This does not '
                 'cancel a store subscription: cancel that in Google Play or the '
                 'App Store.'
-          : 'Your goals and history on this phone are erased permanently.',
+          : 'Your resolutions and history on this phone are erased permanently.',
       action: account ? 'Delete account' : 'Erase',
     );
     if (!yes) return;
@@ -114,7 +114,7 @@ class ProfileScreen extends ConsumerWidget {
                   data.signedIn
                       ? 'Backed up to your account.'
                       : data.isGuest
-                      ? 'Sign in to back up and sync your goals.'
+                      ? 'Sign in to back up and sync your resolutions.'
                       : 'Signed out. Sign in again to keep syncing.',
                   style: context.texts.bodySmall,
                 ),
@@ -126,6 +126,17 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ],
               ],
+            ),
+          ),
+          const SizedBox(height: Gap.card),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: const Text('About me'),
+              subtitle: const Text('Change what you want to improve'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/welcome'),
             ),
           ),
           const SizedBox(height: Gap.card),

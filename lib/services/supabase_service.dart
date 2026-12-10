@@ -7,11 +7,18 @@ import 'ai.dart';
 import 'goal_builder.dart';
 
 class RemoteSnapshot {
-  RemoteSnapshot(this.profile, this.goals, this.actions, this.logs);
+  RemoteSnapshot(
+    this.profile,
+    this.goals,
+    this.actions,
+    this.logs, [
+    this.measurements = const [],
+  ]);
   final Profile? profile;
   final List<Goal> goals;
   final List<GoalAction> actions;
   final List<ActionLog> logs;
+  final List<Measurement> measurements;
 }
 
 /// Thrown when the server says the user needs Pro for this action.
@@ -77,9 +84,12 @@ class SupabaseService {
 
   Future<void> push(SyncOp op) async {
     if (op.isDelete) {
-      await _db.from(op.table).delete().eq('id', op.key);
+      // Daily logs and measurements are keyed by day, not by their id.
+      await _db.from(op.table).delete().eq('id', op.row['id'] ?? op.key);
     } else if (op.table == 'daily_logs') {
-      await _db.from(op.table).upsert(op.row, onConflict: 'habit_id,log_date');
+      await _db.from(op.table).upsert(op.row, onConflict: 'action_id,log_date');
+    } else if (op.table == 'measurements') {
+      await _db.from(op.table).upsert(op.row, onConflict: 'goal_id,log_date');
     } else {
       await _db.from(op.table).upsert(op.row);
     }
@@ -105,11 +115,13 @@ class SupabaseService {
     final goals = await _all('goals');
     final actions = await _all('actions');
     final logs = await _all('daily_logs');
+    final measurements = await _all('measurements');
     return RemoteSnapshot(
       profile == null ? null : Profile.fromJson(profile),
       goals.map(Goal.fromJson).toList(),
       actions.map(GoalAction.fromJson).toList(),
       logs.map(ActionLog.fromJson).toList(),
+      measurements.map(Measurement.fromJson).toList(),
     );
   }
 
@@ -138,6 +150,7 @@ class SupabaseService {
       'target_amount': a.targetAmount,
       'unit': a.unit,
       'clarification': a.clarification,
+      'about': a.about,
     });
     final question = data['question'] as String?;
     if (question != null) {
@@ -224,6 +237,12 @@ class SupabaseService {
       return Map<String, dynamic>.from(res.data as Map);
     } on FunctionException catch (e) {
       if (e.status == 402) throw const ProRequired();
+      if (e.status == 422) {
+        throw const BackendError(
+          'AI help is not offered for this topic. Please talk to a doctor or '
+          'a local support service.',
+        );
+      }
       if (e.status == 429) {
         throw const BackendError(
           'The AI allowance is used up for now. Try again later.',

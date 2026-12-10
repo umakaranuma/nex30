@@ -69,6 +69,7 @@ class FakeSupabase extends SupabaseService {
 
   @override
   Future<RemoteSnapshot> pull() async {
+    // Measurements are not echoed: the tests only check what was pushed.
     if (!online) throw Exception('offline');
     return RemoteSnapshot(null, goals, const [], const []);
   }
@@ -180,6 +181,19 @@ void main() {
     );
     expect(data().signedIn, isFalse);
     expect(remote.pushed, isEmpty);
+  });
+
+  test('a result record is uploaded, and its removal names its row', () async {
+    await app().logIn('a@b.co', 'secret123');
+    await app().createGoal(plan);
+    final goal = data().goals.single;
+    await app().logMeasure(goal, 4);
+    await app().sync();
+    await app().logMeasure(goal, null);
+    await app().sync();
+    final sent = remote.pushed.where((o) => o.table == 'measurements').toList();
+    expect(sent.map((o) => o.isDelete), [false, true]);
+    expect(sent.last.row['id'], sent.first.row['id']);
   });
 
   test('AI asks for an account when there is a server', () async {

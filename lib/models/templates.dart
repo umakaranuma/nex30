@@ -1,14 +1,14 @@
 import 'models.dart';
 
-const templateCategories = [
-  'Learning',
-  'Fitness',
-  'Health',
-  'Mind',
-  'Money',
-  'Work',
-  'Home',
-];
+const _areas = {
+  'Learning': LifeArea.learning,
+  'Fitness': LifeArea.wellbeing,
+  'Health': LifeArea.wellbeing,
+  'Mind': LifeArea.wellbeing,
+  'Money': LifeArea.money,
+  'Work': LifeArea.career,
+  'Home': LifeArea.other,
+};
 
 /// Monday, Wednesday, Friday.
 const _threeDays = [1, 3, 5];
@@ -17,7 +17,7 @@ GoalPlan _routine(String title, String category, List<ActionDraft> actions) =>
     GoalPlan(
       title: title,
       kind: GoalKind.routine,
-      category: category,
+      area: _areas[category]!,
       actions: actions,
     );
 
@@ -30,7 +30,7 @@ GoalPlan _target(
 ) => GoalPlan(
   title: title,
   kind: GoalKind.target,
-  category: category,
+  area: _areas[category]!,
   targetAmount: amount,
   unit: unit,
   actions: [action],
@@ -44,7 +44,7 @@ GoalPlan _project(
 }) => GoalPlan(
   title: title,
   kind: GoalKind.project,
-  category: category,
+  area: _areas[category]!,
   actions: [for (final t in tasks) ActionDraft(title: t, minutes: minutes)],
 );
 
@@ -229,11 +229,4 @@ final List<GoalPlan> goalTemplates = [
   _routine('Keep my home tidy', 'Home', [
     _timed('Tidy up', 15, 'Put away five things', smallMinutes: 3, perWeek: 4),
   ]),
-];
-
-/// Shown as quick examples under the goal field.
-const goalExamples = [
-  'Improve my spoken English',
-  'Save money',
-  'Publish an app',
 ];

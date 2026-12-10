@@ -354,7 +354,6 @@ void main() {
     test('every template is usable', () {
       for (final t in goalTemplates) {
         expect(t.actions, isNotEmpty, reason: t.title);
-        expect(templateCategories, contains(t.category), reason: t.title);
         if (t.kind == GoalKind.target) {
           expect(t.targetAmount, greaterThan(0), reason: t.title);
         }

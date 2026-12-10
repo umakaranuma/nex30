@@ -18,27 +18,28 @@ class GoalsScreen extends ConsumerWidget {
     final data = ref.watch(appProvider);
     final sections = [
       ('Active', GoalStatus.active),
+      ('Saved for later', GoalStatus.later),
       ('Paused', GoalStatus.paused),
       ('Finished', GoalStatus.done),
     ];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Goals'),
+        title: const Text('My Resolutions'),
         actions: const [
           ProfileButton(),
           SizedBox(width: Gap.s),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push(data.canAddGoal ? '/new' : '/paywall'),
+        onPressed: () => context.push('/add'),
         icon: const Icon(Icons.add),
-        label: const Text('New goal'),
+        label: const Text('Add'),
       ),
       body: data.goals.isEmpty
           ? const EmptyState(
               icon: Icons.flag_outlined,
-              title: 'No goals yet',
-              message: 'A routine, a target or something to finish.',
+              title: 'No resolutions yet',
+              message: 'Add one whenever you are ready.',
             )
           : ListView(
               padding: const EdgeInsets.fromLTRB(Gap.m, 0, Gap.m, 96),
@@ -48,7 +49,7 @@ class GoalsScreen extends ConsumerWidget {
                     padding: const EdgeInsets.only(top: Gap.s),
                     child: Text(
                       '${data.activeGoals.length} of '
-                      '${AppConfig.freeActiveGoals} free goals active',
+                      '${AppConfig.freeActiveGoals} free resolutions active',
                       style: context.texts.bodySmall,
                     ),
                   ),
@@ -81,14 +82,21 @@ class _GoalTile extends StatelessWidget {
         onTap: () => context.push('/goal/${goal.id}'),
         child: Row(
           children: [
-            Icon(goalIcon(goal), color: context.colors.textMuted),
+            ExcludeSemantics(
+              child: Text(goalEmoji(goal), style: context.texts.titleLarge),
+            ),
             const SizedBox(width: Gap.card),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(goal.title, style: context.texts.titleSmall),
-                  Text(goalFact(planner, goal), style: context.texts.bodySmall),
+                  if (goal.outcome.isNotEmpty) Text(goal.outcome),
+                  Text(switch (goal.status) {
+                    GoalStatus.later => 'Tap to plan it when you are ready.',
+                    GoalStatus.active => goalNote(planner, goal),
+                    _ => goalFact(planner, goal),
+                  }, style: context.texts.bodySmall),
                   if (goal.deadline != null)
                     Text(
                       'By ${DateFormat('d MMM y').format(goal.deadline!)}',

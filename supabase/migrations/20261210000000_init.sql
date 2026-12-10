@@ -24,13 +24,22 @@ create table public.goals (
   user_id       uuid not null references public.profiles (id) on delete cascade,
   title         text not null check (char_length(title) between 1 and 80),
   kind          text not null check (kind in ('routine', 'target', 'project')),
-  category      text not null default 'Custom' check (char_length(category) <= 40),
+  area          text not null default 'other' check (char_length(area) <= 20),
   status        text not null default 'active'
-                check (status in ('active', 'paused', 'done')),
+                check (status in ('active', 'paused', 'done', 'later')),
   start_date    date not null,
   deadline      date,
   target_amount numeric check (target_amount > 0),
   unit          text not null default '' check (char_length(unit) <= 20),
+  resolution    text not null default '' check (char_length(resolution) <= 40),
+  outcome       text not null default '' check (char_length(outcome) <= 200),
+  measure       text not null default 'none' check (char_length(measure) <= 20),
+  baseline      numeric check (baseline >= 0),
+  limit_value   numeric check (limit_value >= 0),
+  answers       jsonb not null default '{}'
+                check (pg_column_size(answers) <= 4000),
+  milestones    jsonb not null default '[]'
+                check (pg_column_size(milestones) <= 8000),
   created_at    timestamptz not null default now(),
   unique (id, user_id)
 );
@@ -51,6 +60,7 @@ create table public.actions (
   weekdays       jsonb not null default '[]',
   per_week       int not null default 7 check (per_week between 1 and 7),
   reminder_time  time,
+  monthly        boolean not null default false,
   position       int not null default 0,
   scheduled_from date not null,
   -- The composite key means an action can only hang off its owner's goal.
@@ -73,6 +83,17 @@ create table public.daily_logs (
   unique (action_id, log_date)
 );
 
+-- How things are, separately from what was done: hours, money, or a 1-5 answer.
+create table public.measurements (
+  id        uuid primary key default gen_random_uuid(),
+  goal_id   uuid not null,
+  user_id   uuid not null,
+  log_date  date not null,
+  value     numeric not null check (value >= 0),
+  foreign key (goal_id, user_id) references public.goals (id, user_id) on delete cascade,
+  unique (goal_id, log_date)
+);
+
 -- Server-wide spending control. A per-user cap alone does not cap the bill:
 -- change the number with
 --   update public.app_limits set monthly_ai_calls = 5000;
@@ -91,6 +112,7 @@ create index goals_user_idx on public.goals (user_id);
 create index actions_user_idx on public.actions (user_id);
 create index actions_goal_idx on public.actions (goal_id);
 create index daily_logs_user_idx on public.daily_logs (user_id);
+create index measurements_user_idx on public.measurements (user_id);
 
 -- ------------------------------------------------------------ privileges ----
 
@@ -98,20 +120,22 @@ alter table public.profiles   enable row level security;
 alter table public.goals      enable row level security;
 alter table public.actions    enable row level security;
 alter table public.daily_logs enable row level security;
+alter table public.measurements enable row level security;
 alter table public.app_limits enable row level security;
 alter table public.ai_usage   enable row level security;
 
 revoke all on public.profiles, public.goals, public.actions, public.daily_logs,
-  public.app_limits, public.ai_usage
+  public.measurements, public.app_limits, public.ai_usage
   from anon, authenticated;
 grant all on public.profiles, public.goals, public.actions, public.daily_logs,
-  public.app_limits, public.ai_usage
+  public.measurements, public.app_limits, public.ai_usage
   to service_role;
 
 -- Read-only: otherwise a user could set is_pro = true on their own row.
 grant select on public.profiles to authenticated;
 grant select, insert, update, delete
-  on public.goals, public.actions, public.daily_logs to authenticated;
+  on public.goals, public.actions, public.daily_logs, public.measurements
+  to authenticated;
 
 create policy "read own profile" on public.profiles
   for select to authenticated using (id = (select auth.uid()));
@@ -127,6 +151,11 @@ create policy "own actions" on public.actions
   with check (user_id = (select auth.uid()));
 
 create policy "own logs" on public.daily_logs
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+create policy "own measurements" on public.measurements
   for all to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));

@@ -44,6 +44,8 @@ class AppData {
     this.goals = const [],
     this.actions = const [],
     this.logs = const {},
+    this.about = const AboutMe(),
+    this.measurements = const {},
     this.timers = const {},
     this.themeMode = ThemeMode.system,
     this.overviewTime,
@@ -67,6 +69,12 @@ class AppData {
 
   /// Keyed by `actionId|yyyy-MM-dd`.
   final Map<String, ActionLog> logs;
+
+  /// What onboarding learned. Stays on this phone.
+  final AboutMe about;
+
+  /// Recorded outcomes, keyed by `goalId|yyyy-MM-dd`.
+  final Map<String, Measurement> measurements;
 
   /// Running timers: action id to start time.
   final Map<String, DateTime> timers;
@@ -106,6 +114,11 @@ class AppData {
   Planner get planner =>
       Planner(goals: goals, actions: actions, logs: logs, today: today);
 
+  /// Outcomes recorded for one resolution, oldest first.
+  List<Measurement> measurementsOf(String goalId) =>
+      measurements.values.where((m) => m.goalId == goalId).toList()
+        ..sort((a, b) => a.date.compareTo(b.date));
+
   Goal? goal(String id) => goals.where((g) => g.id == id).firstOrNull;
   GoalAction? action(String id) => actions.where((a) => a.id == id).firstOrNull;
   ActionLog? logFor(String actionId, DateTime date) =>
@@ -120,6 +133,8 @@ class AppData {
     List<Goal>? goals,
     List<GoalAction>? actions,
     Map<String, ActionLog>? logs,
+    AboutMe? about,
+    Map<String, Measurement>? measurements,
     Map<String, DateTime>? timers,
     ThemeMode? themeMode,
     String? overviewTime,
@@ -137,6 +152,8 @@ class AppData {
     goals: goals ?? this.goals,
     actions: actions ?? this.actions,
     logs: logs ?? this.logs,
+    about: about ?? this.about,
+    measurements: measurements ?? this.measurements,
     timers: timers ?? this.timers,
     themeMode: themeMode ?? this.themeMode,
     overviewTime: clearOverview ? null : overviewTime ?? this.overviewTime,
@@ -222,6 +239,12 @@ class AppController extends Notifier<AppData> {
       goals: rows('goals', Goal.fromJson),
       actions: rows('actions', GoalAction.fromJson),
       logs: {for (final l in rows('logs', ActionLog.fromJson)) l.key: l},
+      about: AboutMe.fromJson(
+        Map<String, dynamic>.from(data?['about'] as Map? ?? const {}),
+      ),
+      measurements: {
+        for (final m in rows('measurements', Measurement.fromJson)) m.key: m,
+      },
       timers: {
         for (final e in timers.entries) e.key: DateTime.parse('${e.value}'),
       },
@@ -241,6 +264,8 @@ class AppController extends Notifier<AppData> {
     'goals': [for (final g in state.goals) g.toJson()],
     'actions': [for (final a in state.actions) a.toJson()],
     'logs': [for (final l in state.logs.values) l.toJson()],
+    'about': state.about.toJson(),
+    'measurements': [for (final m in state.measurements.values) m.toJson()],
   });
 
   /// Someone who never signed in has nothing to queue: sign-in uploads it all.
@@ -379,6 +404,10 @@ class AppController extends Notifier<AppData> {
         for (final e in state.logs.entries)
           e.key: e.value.copyWith(userId: userId),
       },
+      measurements: {
+        for (final e in state.measurements.entries)
+          e.key: e.value.copyWith(userId: userId),
+      },
     );
     // Parents first.
     for (final g in state.goals) {
@@ -389,6 +418,9 @@ class AppController extends Notifier<AppData> {
     }
     for (final l in state.logs.values) {
       await _queue('daily_logs', l.key, l.toJson());
+    }
+    for (final m in state.measurements.values) {
+      await _queue('measurements', m.key, m.toJson());
     }
     return paused;
   }
@@ -509,6 +541,11 @@ class AppController extends Notifier<AppData> {
         remote: {for (final l in snap.logs) l.key: l},
         unsynced: unsynced('daily_logs'),
       ),
+      measurements: mergeRows<Measurement>(
+        local: state.measurements,
+        remote: {for (final m in snap.measurements) m.key: m},
+        unsynced: unsynced('measurements'),
+      ),
     );
   }
 
@@ -533,26 +570,46 @@ class AppController extends Notifier<AppData> {
 
   // ------------------------------------------------------------------ goals
 
-  /// Returns the new goal, or null when the free limit is reached.
-  Future<Goal?> createGoal(GoalPlan plan) async {
+  Future<void> setAbout(AboutMe about) async {
+    state = state.copyWith(about: about);
+    await _persist();
+  }
+
+  Goal _goalFrom(GoalPlan plan, String id, GoalStatus status) => Goal(
+    id: id,
+    userId: state.ownerId,
+    title: _clip(plan.title, 80),
+    kind: plan.kind,
+    area: plan.area,
+    status: status,
+    startDate: state.today,
+    deadline: plan.deadline,
+    targetAmount: plan.targetAmount,
+    unit: plan.unit,
+    resolution: plan.resolution,
+    outcome: _clip(plan.outcome, 200),
+    measure: plan.measure,
+    baseline: plan.baseline,
+    limit: plan.limit,
+    answers: plan.answers,
+    milestones: plan.milestones,
+  );
+
+  /// Starts a resolution, or returns null when the free limit is reached.
+  /// [replaceId] starts one that was saved for later.
+  Future<Goal?> createGoal(GoalPlan plan, {String? replaceId}) async {
     if (!state.canAddGoal) return null;
-    final goal = Goal(
-      id: _uuid.v4(),
-      userId: state.ownerId,
-      title: _clip(plan.title, 80),
-      kind: plan.kind,
-      category: plan.category,
-      startDate: state.today,
-      deadline: plan.deadline,
-      targetAmount: plan.targetAmount,
-      unit: plan.unit,
-    );
+    final goal = _goalFrom(plan, replaceId ?? _uuid.v4(), GoalStatus.active);
     final actions = [
       for (var i = 0; i < plan.actions.length; i++)
         _actionFrom(plan.actions[i], goal.id, i),
     ];
     state = state.copyWith(
-      goals: [...state.goals, goal],
+      goals: [
+        for (final g in state.goals)
+          if (g.id != goal.id) g,
+        goal,
+      ],
       actions: [...state.actions, ...actions],
     );
     await _persist();
@@ -564,6 +621,77 @@ class AppController extends Notifier<AppData> {
     await _reschedule();
     _syncSoon();
     return goal;
+  }
+
+  /// Keeps resolutions for another time: no plan, no daily steps, no limit.
+  Future<void> saveForLater(List<GoalPlan> plans) async {
+    final known = {for (final g in state.goals) g.title.toLowerCase()};
+    final added = [
+      for (final p in plans)
+        if (known.add(p.title.toLowerCase()))
+          _goalFrom(p, _uuid.v4(), GoalStatus.later),
+    ];
+    if (added.isEmpty) return;
+    state = state.copyWith(goals: [...state.goals, ...added]);
+    await _persist();
+    for (final g in added) {
+      await _queueGoal(g);
+    }
+    _syncSoon();
+  }
+
+  Future<void> toggleMilestone(Goal goal, int index) {
+    final m = goal.milestones[index];
+    return updateGoal(
+      goal.copyWith(
+        milestones: [
+          for (var i = 0; i < goal.milestones.length; i++)
+            i == index
+                ? Milestone(m.title, doneOn: m.done ? null : state.today)
+                : goal.milestones[i],
+        ],
+      ),
+    );
+  }
+
+  Future<void> addMilestone(Goal goal, String title) => updateGoal(
+    goal.copyWith(
+      milestones: [...goal.milestones, Milestone(_clip(title.trim(), 80))],
+    ),
+  );
+
+  /// Records how things are: hours, an amount, or a 1-5 answer. Null removes
+  /// the day's record.
+  Future<void> logMeasure(Goal goal, double? value, {DateTime? date}) async {
+    final day = date ?? state.today;
+    final key = Measurement.keyFor(goal.id, day);
+    final id = _uuid.v5(
+      Namespace.url.value,
+      '${goal.id}/measure/${dateKey(day)}',
+    );
+    final next = {...state.measurements};
+    Measurement? entry;
+    if (value == null) {
+      next.remove(key);
+    } else {
+      entry = Measurement(
+        id: id,
+        goalId: goal.id,
+        userId: state.ownerId,
+        date: day,
+        value: value,
+      );
+      next[key] = entry;
+    }
+    state = state.copyWith(measurements: next);
+    await _persist();
+    await _queue(
+      'measurements',
+      key,
+      entry?.toJson() ?? {'id': id},
+      delete: entry == null,
+    );
+    _syncSoon();
   }
 
   static String _clip(String text, int max) =>
@@ -624,10 +752,17 @@ class AppController extends Notifier<AppData> {
         for (final e in state.logs.entries)
           if (!ids.contains(e.value.actionId)) e.key: e.value,
       },
+      measurements: {
+        for (final e in state.measurements.entries)
+          if (e.value.goalId != goal.id) e.key: e.value,
+      },
     );
     await _persist();
     await _outbox.discardWhere(
-      (o) => ids.contains(o.key) || ids.contains(o.row['action_id']),
+      (o) =>
+          ids.contains(o.key) ||
+          ids.contains(o.row['action_id']) ||
+          o.row['goal_id'] == goal.id,
     );
     await _queue('goals', goal.id, const {}, delete: true);
     await _reschedule();

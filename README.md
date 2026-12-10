@@ -1,20 +1,41 @@
 # Nex30
 
-"What do you want to achieve, and what small step can you take today?"
+A personal resolution guide: decide what to change, choose how to change it,
+and keep the plan going through the year.
+
+Understand me → Choose resolutions → Personalize my plans → Guide my day →
+Review and adjust.
 
 Flutter, Supabase, Brevo email OTP, RevenueCat (Google Play Billing) and Gemini.
 
 ## How it works
 
-- **Three ways to work on a goal:** build a routine, reach a target, or finish
-  something. A target date is optional.
-- **Today** lists the next actions. Each can have a smaller version for busy
-  days, recorded as a small step and never as the full action.
-- **No scores.** The app shows what was done ("2 of 3 completed",
-  "LKR 8,000 of 50,000"). Streaks are off by default.
+- **Onboarding** asks one skippable question per screen, then each chosen
+  resolution asks its own few questions.
+- **Plans are chosen, not assigned:** a first step, optional actions with their
+  own days or times, and a summary before anything starts. All editable
+  without AI. Resolutions not started now are saved for later.
+- **Today** combines every resolution into one short list. Weekly and monthly
+  actions appear only on their days.
+- **Three separate answers** on Progress: am I following the plan, am I getting
+  closer (screen time, money or 1–5 answers that the user records), and does
+  the plan need changing. Steps done are never treated as proof of a result.
+- **Weekly review** shows current and suggested plans side by side and changes
+  nothing until accepted.
 - **No sign-in wall.** Everything works on the phone; signing in adds backup and
-  sync.
-- **Weekly review** with at most one suggested change.
+  sync. Onboarding answers stay on the phone.
+
+### Drinking habits
+
+Help with drinking is **off in release builds** until someone clinically
+qualified has reviewed the questions and wording in
+`lib/domain/catalog.dart`. It never uses AI, sets no targets or tapering, and
+keeps its reminders off the lock screen. The AI functions refuse alcohol
+topics on the server too. To enable it after review:
+
+```powershell
+flutter build appbundle --release --dart-define-from-file=env.json --dart-define=DRINKING_SUPPORT=true
+```
 
 ## Run it now (demo mode)
 
@@ -33,8 +54,9 @@ Release builds without configuration refuse to start, so demo mode cannot ship.
 ```
 lib/
   core/        config, theme, router, offline cache and sync queue, widgets
-  domain/      scheduling and progress rules (pure Dart)
-  features/    goals, today, progress, auth, paywall, profile
+  domain/      resolution catalog, scheduling and review rules (pure Dart)
+  features/    onboarding, today, resolutions, week, progress, review, auth,
+               paywall, profile
   services/    plan builder, AI, supabase, revenuecat, notifications
   state/       AppController (single source of app state, Riverpod)
 supabase/
@@ -92,12 +114,13 @@ The AI uses the `gemini-flash-latest` alias. To pin a version, also set
 The AI functions have not been run against Gemini. With a signed-in test
 account, check each of these and read the answers:
 
-1. "Help me make a plan" with a clear goal, a vague goal (one question should
-   come back and cost nothing) and each of the three ways of working.
-2. "Make this easier", "Adjust my plan" after a break, and "Review my week".
+1. "Suggest steps" on a plan, for a clear and a vague resolution (one question
+   should come back and cost nothing).
+2. "Make this easier", and "Review my progress" in the weekly review.
 3. A wrong `GEMINI_API_KEY`: the app should show an error and the allowance
    should be unchanged.
 4. The fourth free request: the paywall should open.
+5. A resolution about alcohol: no suggestion, and the allowance unchanged.
 
 Also set a budget alert and a request quota on the Gemini key in Google Cloud.
 The database has its own server-wide monthly cap (`app_limits`).
@@ -156,7 +179,7 @@ flutter build appbundle --release --dart-define-from-file=env.json
 
 | | Free | Pro |
 |---|---|---|
-| Active goals | 3 | Unlimited |
+| Active resolutions | 3 | Unlimited |
 | AI requests | 3 in total | 60 a month |
 | Progress history | 4 weeks | 12 weeks |
 | Reminders, offline use, pause, move, correct past days | Yes | Yes |

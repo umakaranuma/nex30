@@ -5,6 +5,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../core/utils/dates.dart';
+import '../domain/catalog.dart';
 import '../domain/schedule.dart';
 
 class Reminder {
@@ -47,8 +48,10 @@ List<Reminder> buildReminders(
         Reminder(
           at(day, overviewTime),
           'Your plan for today',
-          open.length == 1
+          open.length == 1 && !_private(open.single)
               ? '${open.single.action.title} is on your list.'
+              : open.length == 1
+              ? 'You have one small step today.'
               : 'You have ${open.length} small steps today.',
         ),
       );
@@ -56,7 +59,15 @@ List<Reminder> buildReminders(
     for (final item in open) {
       final time = item.action.reminderTime;
       if (time != null) {
-        out.add(Reminder(at(day, time), item.action.title, item.goal.title));
+        out.add(
+          _private(item)
+              ? Reminder(
+                  at(day, time),
+                  'Your check-in',
+                  'Open Nex30 when you are ready.',
+                )
+              : Reminder(at(day, time), item.action.title, item.goal.title),
+        );
       }
     }
   }
@@ -65,6 +76,11 @@ List<Reminder> buildReminders(
   // iOS keeps at most 64 pending notifications.
   return out.take(limit).toList();
 }
+
+/// Anything about drinking is kept off the lock screen.
+bool _private(DayItem item) =>
+    item.goal.resolution == 'drinking' ||
+    mentionsAlcohol('${item.goal.title} ${item.action.title}');
 
 /// Local notifications. One-off notifications are scheduled for the coming days
 /// and refreshed on every launch.

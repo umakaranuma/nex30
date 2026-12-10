@@ -190,14 +190,14 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                   ),
                   const SizedBox(height: Gap.s),
                   Text(
-                    'More goals and more planning help. Everything you '
+                    'More resolutions and more planning help. Everything you '
                     'already use stays free.',
                     textAlign: TextAlign.center,
                     style: context.texts.bodySmall,
                   ),
                   const SizedBox(height: Gap.m),
                   for (final feature in const [
-                    'Unlimited active goals',
+                    'Unlimited active resolutions',
                     '${AppConfig.proAiMonthly} AI requests a month: plans, '
                         'easier steps and weekly reviews',
                     '12 weeks of progress history',

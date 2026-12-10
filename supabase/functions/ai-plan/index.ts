@@ -2,6 +2,7 @@
 import { metered, text, whole } from "../_shared/ai.ts";
 import { generateJson } from "../_shared/gemini.ts";
 import { json, serveUser } from "../_shared/http.ts";
+import { mentionsAlcohol } from "../_shared/safety.ts";
 
 const KINDS = ["routine", "target", "project"];
 
@@ -16,6 +17,9 @@ Return actions:
 Each action needs a title under 60 characters starting with a verb, and a
 small_title: a much easier version for a busy day. minutes must not exceed
 what they have. title is a short name for the whole goal.
+
+about says what they told us about their time and what gets in the way: fit
+the plan to it.
 
 If, and only if, the goal is too vague to plan and clarification is empty,
 return a single question with 2 to 4 short options instead of actions.
@@ -69,6 +73,10 @@ serveUser(async (userId, body) => {
   }
   const minutes = whole(body.minutes, 1, 480) ?? 10;
   const clarification = text(body.clarification, 120);
+  const about = text(body.about, 300);
+  if (mentionsAlcohol(goal, clarification, about)) {
+    return json({ error: "unsupported_topic" }, 422);
+  }
 
   return await metered(userId, async () => {
     const result = await generateJson(
@@ -83,6 +91,7 @@ serveUser(async (userId, body) => {
         target_amount: Number(body.target_amount) || null,
         unit: text(body.unit, 20),
         clarification,
+        about,
       }),
       SCHEMA,
     );

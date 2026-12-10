@@ -55,8 +55,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) => AuthScaffold(
     showLogo: true,
-    title: 'Back up your goals',
-    message: 'Log in to keep your goals safe and in sync.',
+    title: 'Back up your resolutions',
+    message: 'Log in to keep your resolutions safe and in sync.',
     children: [
       Form(
         key: _form,

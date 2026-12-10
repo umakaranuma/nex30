@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/utils/dates.dart';
@@ -36,7 +35,8 @@ String numberWord(int n) => n > 0 && n < _words.length ? _words[n] : '$n';
 const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /// "every day", "Mon, Wed, Fri", "three days a week".
-String scheduleLabel(List<int> weekdays, int perWeek) {
+String scheduleLabel(List<int> weekdays, int perWeek, {bool monthly = false}) {
+  if (monthly) return 'once a month';
   if (weekdays.length == 7 || (weekdays.isEmpty && perWeek >= 7)) {
     return 'every day';
   }
@@ -56,7 +56,7 @@ String planSentence(ActionDraft d, GoalKind kind) {
       ': ${withUnit(d.target, d.unit)}',
     _ => '',
   };
-  return '${d.title}$amount, ${scheduleLabel(d.weekdays, d.perWeek)}.';
+  return '${d.title}$amount, ${scheduleLabel(d.weekdays, d.perWeek, monthly: d.monthly)}.';
 }
 
 /// "Today", "Yesterday", "Tue 14 Jan".
@@ -80,7 +80,10 @@ String logSummary(GoalAction a, ActionLog? log, GoalKind kind) {
   };
   final detail = effort.isEmpty ? '' : ' — $effort';
   return switch (log.status) {
-    LogStatus.done => kind == GoalKind.target ? 'Added $effort' : 'Done$detail',
+    LogStatus.done =>
+      kind == GoalKind.target && a.type == TrackingType.targetNumber
+          ? 'Added $effort'
+          : 'Done$detail',
     LogStatus.small => 'Small step completed${log.value > 0 ? detail : ''}',
     LogStatus.skipped => log.note == null ? 'Skipped' : 'Skipped: ${log.note}',
     LogStatus.moved =>
@@ -116,17 +119,50 @@ String goalFact(Planner p, Goal g) {
   }
 }
 
-IconData goalIcon(Goal g) => switch (g.category) {
-  'Learning' => Icons.menu_book_outlined,
-  'Fitness' => Icons.directions_walk,
-  'Health' => Icons.favorite_outline,
-  'Mind' => Icons.self_improvement,
-  'Money' => Icons.savings_outlined,
-  'Work' => Icons.work_outline,
-  'Home' => Icons.home_outlined,
-  _ => switch (g.kind) {
-    GoalKind.routine => Icons.repeat,
-    GoalKind.target => Icons.trending_up,
-    GoalKind.project => Icons.checklist,
-  },
-};
+/// "Learning" shows a book emoji, and so on.
+String goalEmoji(Goal g) => g.area.emoji;
+
+/// "About 25 minutes": only what the steps say they take.
+int minutesFor(Iterable<GoalAction> actions) =>
+    actions.fold(0, (n, a) => n + (a.minutes ?? 0));
+
+/// "2 daily actions · 1 weekly review", so the size of a plan is clear.
+String planSize(List<ActionDraft> actions) {
+  var daily = 0, weekly = 0, monthly = 0;
+  for (final a in actions) {
+    if (a.monthly) {
+      monthly++;
+    } else if (a.weekdays.length >= 5 ||
+        (a.weekdays.isEmpty && a.perWeek >= 5)) {
+      daily++;
+    } else {
+      weekly++;
+    }
+  }
+  return [
+    if (daily > 0) plural(daily, 'daily action'),
+    if (weekly > 0) plural(weekly, 'weekly action'),
+    if (monthly > 0) plural(monthly, 'monthly action'),
+  ].join(' · ');
+}
+
+/// The one thing worth knowing about a resolution today: the next milestone,
+/// the next weekly or monthly moment, or where it stands.
+String goalNote(Planner p, Goal g) {
+  final milestone = g.nextMilestone;
+  if (milestone != null) return 'Next milestone: ${milestone.title}';
+  for (final a in p.actionsOf(g)) {
+    if (!a.monthly && a.timesPerWeek > 2) continue;
+    if (g.kind == GoalKind.project) break;
+    final day = p.nextDate(g, a);
+    if (day == null) continue;
+    final when = switch (daysBetween(p.today, day)) {
+      0 => 'today',
+      1 => 'tomorrow',
+      < 7 => 'on ${DateFormat('EEEE').format(day)}',
+      _ => 'on ${DateFormat('d MMM').format(day)}',
+    };
+    return '${a.title} $when';
+  }
+  return p.actionsOf(g).isEmpty ? 'No actions yet' : goalFact(p, g);
+}

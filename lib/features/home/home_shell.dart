@@ -49,7 +49,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         NavigationDestination(
           icon: Icon(Icons.flag_outlined),
           selectedIcon: Icon(Icons.flag),
-          label: 'Goals',
+          label: 'Resolutions',
+          tooltip: 'My Resolutions',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.calendar_view_week_outlined),
+          selectedIcon: Icon(Icons.calendar_view_week),
+          label: 'My Week',
         ),
         NavigationDestination(
           icon: Icon(Icons.insights_outlined),

@@ -15,6 +15,7 @@ class GoalAnswers {
     this.targetAmount,
     this.unit = '',
     this.clarification,
+    this.about = '',
   });
 
   final String goal;
@@ -28,6 +29,9 @@ class GoalAnswers {
 
   /// The reply to the one follow-up question the AI may ask.
   final String? clarification;
+
+  /// What onboarding said about time and difficulties, for the AI.
+  final String about;
 }
 
 /// "I want to improve my English." becomes "Improve my English".
@@ -156,7 +160,7 @@ GoalPlan buildPlan(GoalAnswers a) {
   return GoalPlan(
     title: title,
     kind: a.kind,
-    category: match?.category ?? 'Custom',
+    area: match?.area ?? LifeArea.other,
     actions: actions,
     deadline: a.deadline,
     targetAmount: a.kind == GoalKind.target ? a.targetAmount : null,

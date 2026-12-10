@@ -118,6 +118,10 @@ class Planner {
 
   // ---------------------------------------------------------- scheduling ----
 
+  /// A fixed day; a monthly action only on the first such day of the month.
+  bool _fallsOn(GoalAction a, DateTime date) =>
+      a.weekdays.contains(date.weekday) && (!a.monthly || date.day <= 7);
+
   bool _movedHere(GoalAction a, DateTime date) =>
       logsOf(a).any((l) => l.status == LogStatus.moved && l.movedTo == date);
 
@@ -142,7 +146,7 @@ class Planner {
       if (actionsOf(g).any((o) => log(o, date)?.isDone ?? false)) return false;
     }
     if (g.kind == GoalKind.target && reached(g)) return false;
-    if (a.hasFixedDays) return a.weekdays.contains(date.weekday);
+    if (a.hasFixedDays) return _fallsOn(a, date);
     // Flexible: offer it until the week's count is met.
     return _showedUpBetween(a, weekStart(date), date) < a.perWeek;
   }
@@ -170,7 +174,7 @@ class Planner {
             if (log(a, day) == null &&
                 !day.isBefore(a.scheduledFrom) &&
                 !day.isBefore(g.startDate) &&
-                (a.weekdays.contains(day.weekday) || _movedHere(a, day)))
+                (_fallsOn(a, day) || _movedHere(a, day)))
               DayItem(g, a, day, null),
     ];
   }
@@ -204,8 +208,13 @@ class Planner {
 
   // -------------------------------------------------------------- weekly ----
 
-  WeekCount week(Goal g, GoalAction a, DateTime start) {
-    final end = addDays(start, 7);
+  /// [until] counts only the days up to then, so the rest of a running week
+  /// is not reported as undone.
+  WeekCount week(Goal g, GoalAction a, DateTime start, {DateTime? until}) {
+    var end = addDays(start, 7);
+    if (until != null && addDays(until, 1).isBefore(end)) {
+      end = addDays(until, 1);
+    }
     var done = 0, small = 0;
     var amount = 0.0;
     for (final l in logsOf(a)) {
@@ -221,9 +230,8 @@ class Planner {
         : g.startDate;
     var planned = 0;
     if (a.hasFixedDays) {
-      for (var i = 0; i < 7; i++) {
-        final d = addDays(start, i);
-        if (!d.isBefore(from) && a.weekdays.contains(d.weekday)) planned++;
+      for (var d = start; d.isBefore(end); d = addDays(d, 1)) {
+        if (!d.isBefore(from) && _fallsOn(a, d)) planned++;
       }
     } else {
       planned = math.min(a.perWeek, daysBetween(from, end).clamp(0, 7));
@@ -250,10 +258,57 @@ class Planner {
     return n;
   }
 
-  /// At most one proposal: the routine furthest from its own plan.
-  Suggestion? suggestion(DateTime start) {
+  /// The next day [a] is on the list, looking up to five weeks ahead.
+  DateTime? nextDate(Goal g, GoalAction a) {
+    for (var i = 0; i <= 35; i++) {
+      final day = addDays(today, i);
+      if (isPlanned(g, a, day)) return day;
+    }
+    return null;
+  }
+
+  /// Sessions planned and done across a resolution in one week.
+  WeekCount goalWeek(Goal g, DateTime start, {DateTime? until}) {
+    var planned = 0, done = 0, small = 0;
+    var amount = 0.0;
+    for (final a in actionsOf(g)) {
+      final w = week(g, a, start, until: until);
+      planned += w.planned;
+      done += w.done;
+      small += w.small;
+      amount += w.amount;
+    }
+    return WeekCount(
+      planned: planned,
+      done: done,
+      small: small,
+      amount: amount,
+    );
+  }
+
+  /// An action that was moved twice or more in the last two weeks: a sign its
+  /// day or time does not fit.
+  GoalAction? oftenMoved(Goal g) {
+    final cutoff = addDays(today, -14);
+    return actionsOf(g)
+        .where(
+          (a) =>
+              logsOf(a)
+                  .where(
+                    (l) =>
+                        l.status == LogStatus.moved && l.date.isAfter(cutoff),
+                  )
+                  .length >=
+              2,
+        )
+        .firstOrNull;
+  }
+
+  /// At most one proposal: the routine furthest from its own plan. [only]
+  /// looks at a single resolution.
+  Suggestion? suggestion(DateTime start, {Goal? only}) {
     Suggestion? worst;
-    for (final g in goals) {
+    for (final g in only == null ? goals : [only]) {
       if (!g.isActive || g.kind == GoalKind.project) continue;
       for (final a in actionsOf(g)) {
         final w = week(g, a, start);

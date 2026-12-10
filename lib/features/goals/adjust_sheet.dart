@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/labels.dart';
 import '../../core/widgets/pickers.dart';
 import '../../core/widgets/ui.dart';
+import '../../domain/catalog.dart';
 import '../../models/models.dart';
 import '../../services/ai.dart';
 import '../../state/app_controller.dart';
@@ -113,19 +114,21 @@ class _AdjustSheetState extends ConsumerState<_AdjustSheet> {
           style: context.texts.titleLarge,
         ),
         Text(action.title, style: context.texts.bodySmall),
-        const SectionTitle('Times a week'),
-        Wrap(
-          spacing: Gap.s,
-          runSpacing: Gap.xs,
-          children: [
-            for (var n = 1; n <= action.timesPerWeek; n++)
-              ChoiceChip(
-                label: Text('$n×'),
-                selected: _perWeek == n,
-                onSelected: (_) => setState(() => _perWeek = n),
-              ),
-          ],
-        ),
+        if (!action.monthly) ...[
+          const SectionTitle('Times a week'),
+          Wrap(
+            spacing: Gap.s,
+            runSpacing: Gap.xs,
+            children: [
+              for (var n = 1; n <= action.timesPerWeek; n++)
+                ChoiceChip(
+                  label: Text('$n×'),
+                  selected: _perWeek == n,
+                  onSelected: (_) => setState(() => _perWeek = n),
+                ),
+            ],
+          ),
+        ],
         if (action.minutes != null) ...[
           const SectionTitle('Time each session'),
           MinutesPicker(
@@ -151,72 +154,85 @@ class _AdjustSheetState extends ConsumerState<_AdjustSheet> {
             smallTitle: _small.text.trim().isEmpty ? null : _small.text.trim(),
           ),
         ),
-        const Divider(height: Gap.xl),
-        Text('Or ask for a suggestion', style: context.texts.titleSmall),
-        const SizedBox(height: Gap.s),
-        Wrap(
-          spacing: Gap.s,
-          children: [
-            for (final r in _reasons)
-              ChoiceChip(
-                label: Text(r),
-                selected: _reason == r,
-                onSelected: (on) => setState(() => _reason = on ? r : null),
-              ),
-          ],
-        ),
-        const SizedBox(height: Gap.s),
-        TextField(
-          controller: _note,
-          maxLength: 200,
-          decoration: const InputDecoration(
-            hintText: 'Tell us more (optional)',
-            counterText: '',
-          ),
-        ),
-        const SizedBox(height: Gap.s),
-        if (advice == null) ...[
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _ask,
-            icon: const Icon(Icons.auto_awesome),
-            label: Text(_busy ? 'Thinking…' : 'Suggest for me'),
-          ),
-          Text(
-            'AI help: ${plural(left, 'request')} left.',
-            textAlign: TextAlign.center,
-            style: context.texts.bodySmall,
-          ),
-        ] else
-          AppCard(
-            borderColor: context.colors.accent,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(advice.message),
-                const SizedBox(height: Gap.s),
-                Wrap(
-                  spacing: Gap.s,
-                  children: [
-                    if (advice.hasChange)
-                      FilledButton(
-                        style: compactButton,
-                        onPressed: () => _apply(
-                          perWeek: advice.perWeek,
-                          minutes: advice.minutes,
-                          smallTitle: advice.smallTitle,
-                        ),
-                        child: const Text('Use this'),
-                      ),
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Keep my plan'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+        if (_aiAllowed) ..._aiSection(context, advice, left),
       ],
     );
+  }
+
+  /// Never offered where a general model should not be planning.
+  bool get _aiAllowed {
+    final goal = ref.read(appProvider).goal(widget.action.goalId);
+    return goal?.resolution != 'drinking' &&
+        !mentionsAlcohol('${goal?.title} ${widget.action.title}');
+  }
+
+  List<Widget> _aiSection(BuildContext context, Advice? advice, int left) {
+    return [
+      const Divider(height: Gap.xl),
+      Text('Or ask for a suggestion', style: context.texts.titleSmall),
+      const SizedBox(height: Gap.s),
+      Wrap(
+        spacing: Gap.s,
+        children: [
+          for (final r in _reasons)
+            ChoiceChip(
+              label: Text(r),
+              selected: _reason == r,
+              onSelected: (on) => setState(() => _reason = on ? r : null),
+            ),
+        ],
+      ),
+      const SizedBox(height: Gap.s),
+      TextField(
+        controller: _note,
+        maxLength: 200,
+        decoration: const InputDecoration(
+          hintText: 'Tell us more (optional)',
+          counterText: '',
+        ),
+      ),
+      const SizedBox(height: Gap.s),
+      if (advice == null) ...[
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _ask,
+          icon: const Icon(Icons.auto_awesome),
+          label: Text(_busy ? 'Thinking…' : 'Suggest for me'),
+        ),
+        Text(
+          'AI help: ${plural(left, 'request')} left.',
+          textAlign: TextAlign.center,
+          style: context.texts.bodySmall,
+        ),
+      ] else
+        AppCard(
+          borderColor: context.colors.accent,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(advice.message),
+              const SizedBox(height: Gap.s),
+              Wrap(
+                spacing: Gap.s,
+                children: [
+                  if (advice.hasChange)
+                    FilledButton(
+                      style: compactButton,
+                      onPressed: () => _apply(
+                        perWeek: advice.perWeek,
+                        minutes: advice.minutes,
+                        smallTitle: advice.smallTitle,
+                      ),
+                      child: const Text('Use this'),
+                    ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Keep my plan'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+    ];
   }
 }

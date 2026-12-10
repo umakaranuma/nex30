@@ -24,6 +24,14 @@ class Env {
   /// Local-only mode for development without a backend. Never in release.
   static bool get isDemo => !hasSupabase && !kReleaseMode;
 
+  /// Help with drinking habits stays out of release builds until someone
+  /// clinically qualified has reviewed its questions and wording. Turn it on
+  /// with `--dart-define=DRINKING_SUPPORT=true`.
+  static const drinkingSupport = bool.fromEnvironment(
+    'DRINKING_SUPPORT',
+    defaultValue: !kReleaseMode,
+  );
+
   static String get revenueCatKey {
     if (kIsWeb) return '';
     return switch (defaultTargetPlatform) {

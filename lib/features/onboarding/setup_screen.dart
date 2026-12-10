@@ -1,0 +1,616 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/labels.dart';
+import '../../core/widgets/pickers.dart';
+import '../../core/widgets/ui.dart';
+import '../../domain/catalog.dart';
+import '../../models/models.dart';
+import '../../services/ai.dart';
+import '../../services/goal_builder.dart';
+import '../../state/app_controller.dart';
+import '../goals/action_editor.dart';
+
+/// One resolution waiting for its plan. [goalId] is set when it was saved for
+/// later earlier.
+class SetupRequest {
+  const SetupRequest(this.resolution, {this.goalId});
+
+  final Resolution resolution;
+  final String? goalId;
+}
+
+/// A resolution kept for another time, without a plan.
+GoalPlan savedForLater(Resolution r) => GoalPlan(
+  title: r.title,
+  kind: r.id.isEmpty ? guessKind(r.title) : GoalKind.routine,
+  area: r.area,
+  actions: const [],
+  resolution: r.id,
+);
+
+/// An action in the plan being put together.
+class _Choice {
+  _Choice(
+    this.draft, {
+    this.on = true,
+    this.choose = Choose.nothing,
+    this.replacements = const [],
+  });
+
+  ActionDraft draft;
+  bool on;
+  final Choose choose;
+  final List<String> replacements;
+}
+
+/// For each resolution: its own few questions, then a plan the person puts
+/// together from suggestions. Nothing is saved until "Start this plan".
+class SetupScreen extends ConsumerStatefulWidget {
+  const SetupScreen({super.key, required this.requests});
+
+  final List<SetupRequest> requests;
+
+  @override
+  ConsumerState<SetupScreen> createState() => _SetupScreenState();
+}
+
+class _SetupScreenState extends ConsumerState<SetupScreen> {
+  int _index = 0;
+  bool _planning = false;
+  bool _busy = false;
+
+  final _answers = <String, Set<String>>{};
+  final _fields = <String, TextEditingController>{};
+
+  PlanOffer? _offer;
+  String _outcome = '';
+  FirstStep? _step;
+  var _stepActions = <_Choice>[];
+  var _choices = <_Choice>[];
+
+  SetupRequest get _request => widget.requests[_index];
+  Resolution get _resolution => _request.resolution;
+
+  @override
+  void initState() {
+    super.initState();
+    // Nothing to ask: go straight to the plan.
+    if (_resolution.questions.isEmpty) _buildPlan();
+  }
+
+  @override
+  void dispose() {
+    for (final c in _fields.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  TextEditingController _field(String id) =>
+      _fields.putIfAbsent(id, TextEditingController.new);
+
+  Answers get _replies => {
+    for (final q in _resolution.questions)
+      if (q.kind == Ask.text || q.kind == Ask.number) ...{
+        if (_field(q.id).text.trim().isNotEmpty) q.id: _field(q.id).text.trim(),
+      } else if (_answers[q.id]?.isNotEmpty ?? false)
+        q.id: _answers[q.id]!.join(', '),
+  };
+
+  void _buildPlan() {
+    final data = ref.read(appProvider);
+    final offer = _resolution.offer(_replies, data.about, data.today);
+    _offer = offer;
+    _outcome = offer.outcome;
+    _choices = [
+      for (final s in offer.suggested)
+        _Choice(
+          s.action,
+          on: s.on,
+          choose: s.choose,
+          replacements: s.replacements,
+        ),
+    ];
+    _selectStep(offer.firstSteps.firstOrNull);
+    _planning = true;
+  }
+
+  void _selectStep(FirstStep? step) {
+    _step = step;
+    _stepActions = [for (final a in step?.actions ?? const []) _Choice(a)];
+  }
+
+  /// Everything that would be saved, without the same title twice.
+  List<_Choice> get _chosen {
+    final seen = <String>{};
+    return [
+      for (final c in [..._stepActions, ..._choices])
+        if (c.on && seen.add(c.draft.title.toLowerCase())) c,
+    ];
+  }
+
+  void _advance() {
+    if (_index + 1 >= widget.requests.length) {
+      context.go('/today');
+      return;
+    }
+    for (final c in _fields.values) {
+      c.dispose();
+    }
+    _fields.clear();
+    _answers.clear();
+    setState(() {
+      _index++;
+      _planning = false;
+      if (_resolution.questions.isEmpty) _buildPlan();
+    });
+  }
+
+  Future<void> _notNow() async {
+    if (_request.goalId == null) {
+      await ref.read(appProvider.notifier).saveForLater([
+        savedForLater(_resolution),
+      ]);
+    }
+    if (mounted) _advance();
+  }
+
+  Future<void> _start() async {
+    setState(() => _busy = true);
+    final actions = [for (final c in _chosen) c.draft];
+    if (actions.any((a) => a.reminderTime != null)) {
+      await ref.read(notificationProvider).requestPermission();
+    }
+    final plan = resolutionPlan(
+      _resolution,
+      _offer!,
+      _replies,
+      actions,
+    ).copyWith(outcome: _outcome);
+    final goal = await ref
+        .read(appProvider.notifier)
+        .createGoal(plan, replaceId: _request.goalId);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (goal == null) {
+      context.push('/paywall');
+    } else {
+      _advance();
+    }
+  }
+
+  // ------------------------------------------------------------- changes ----
+
+  Future<void> _edit(_Choice c) async {
+    final draft = await showActionEditor(
+      context,
+      kind: _offer!.kind,
+      initial: c.draft,
+      unit: _offer!.unit,
+    );
+    if (draft != null && mounted) setState(() => c.draft = draft);
+  }
+
+  Future<void> _addOwn() async {
+    final draft = await showActionEditor(
+      context,
+      kind: _offer!.kind,
+      unit: _offer!.unit,
+    );
+    if (draft != null && mounted) {
+      setState(() => _choices.add(_Choice(draft)));
+    }
+  }
+
+  Future<void> _editOutcome() async {
+    final text = await askText(
+      context,
+      title: 'My outcome',
+      initial: _outcome,
+      maxLength: 200,
+    );
+    if (text != null && mounted) setState(() => _outcome = text);
+  }
+
+  Future<void> _pickTime(_Choice c) async {
+    final parts = (c.draft.reminderTime ?? '21:00').split(':');
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: int.parse(parts[0]),
+        minute: int.parse(parts[1]),
+      ),
+    );
+    if (time == null || !mounted) return;
+    final text =
+        '${time.hour.toString().padLeft(2, '0')}:'
+        '${time.minute.toString().padLeft(2, '0')}';
+    setState(() => c.draft = c.draft.copyWith(reminderTime: text));
+  }
+
+  Future<void> _pickDay(_Choice c) async {
+    final day = await showAppSheet<int>(
+      context,
+      (sheet) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Which day?', style: sheet.texts.titleLarge),
+          const SizedBox(height: Gap.s),
+          Wrap(
+            spacing: Gap.s,
+            runSpacing: Gap.s,
+            children: [
+              for (var d = 1; d <= 7; d++)
+                ChoiceChip(
+                  label: Text(weekdayNames[d - 1]),
+                  selected: c.draft.weekdays.contains(d),
+                  onSelected: (_) => Navigator.pop(sheet, d),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (day == null || !mounted) return;
+    setState(() => c.draft = c.draft.copyWith(weekdays: [day], perWeek: 1));
+  }
+
+  // ------------------------------------------------------------------ AI ----
+
+  Future<void> _suggestSteps({String? clarification}) async {
+    final data = ref.read(appProvider);
+    final offer = _offer!;
+    final about = data.about;
+    final answers = GoalAnswers(
+      goal: '${offer.title ?? _resolution.title}. $_outcome',
+      kind: offer.kind,
+      minutes: about.minutes ?? 10,
+      targetAmount: offer.targetAmount,
+      unit: offer.unit,
+      clarification: clarification,
+      about: [
+        if (about.minutes != null) '${about.minutes} minutes a day',
+        if (about.difficulties.isNotEmpty)
+          'Gets in the way: ${about.difficulties.join(', ')}',
+      ].join('. '),
+    );
+    setState(() => _busy = true);
+    final result = await runAi(
+      context,
+      () => ref.read(appProvider.notifier).aiPlan(answers),
+      go: context.push,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result == null) return;
+    if (result.question != null) {
+      final reply = await _ask(result);
+      if (reply != null && mounted) await _suggestSteps(clarification: reply);
+      return;
+    }
+    final known = {
+      for (final c in [..._stepActions, ..._choices])
+        c.draft.title.toLowerCase(),
+    };
+    final fresh = [
+      for (final a in result.plan!.actions)
+        if (known.add(a.title.toLowerCase())) _Choice(a, on: false),
+    ];
+    setState(() => _choices.addAll(fresh));
+    showMessage(
+      context,
+      fresh.isEmpty
+          ? 'Nothing new to add. Your plan covers it.'
+          : '${plural(fresh.length, 'suggestion')} added. Tick what fits.',
+    );
+  }
+
+  Future<String?> _ask(AiPlan result) => showAppSheet<String>(
+    context,
+    (sheet) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(result.question!, style: sheet.texts.titleMedium),
+        const SizedBox(height: Gap.s),
+        for (final o in result.options)
+          ListTile(title: Text(o), onTap: () => Navigator.pop(sheet, o)),
+      ],
+    ),
+  );
+
+  // --------------------------------------------------------------- views ----
+
+  @override
+  Widget build(BuildContext context) {
+    final canGoBack = _planning && _resolution.questions.isNotEmpty;
+    return PopScope(
+      canPop: !canGoBack,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) setState(() => _planning = false);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: canGoBack
+              ? IconButton(
+                  tooltip: 'Back',
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: () => setState(() => _planning = false),
+                )
+              : context.canPop()
+              ? const BackButton()
+              : null,
+          title: Text(
+            widget.requests.length > 1
+                ? '${_index + 1} of ${widget.requests.length}'
+                : _planning
+                ? 'Your plan'
+                : 'A few questions',
+          ),
+          actions: [
+            TextButton(onPressed: _notNow, child: const Text('Not now')),
+            const SizedBox(width: Gap.s),
+          ],
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  key: ValueKey('$_index-$_planning'),
+                  padding: const EdgeInsets.all(Gap.m),
+                  children: _planning ? _plan() : _questions(),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.m, Gap.m),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: PrimaryButton(
+                    label: _planning ? 'Start this plan' : 'See my options',
+                    busy: _busy,
+                    onPressed: !_planning
+                        ? () {
+                            FocusScope.of(context).unfocus();
+                            setState(_buildPlan);
+                          }
+                        : _chosen.isEmpty
+                        ? null
+                        : _start,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _heading() => [
+    Text(
+      '${_resolution.area.emoji}  ${_offer?.title ?? _resolution.title}',
+      style: context.texts.headlineSmall,
+    ),
+  ];
+
+  List<Widget> _questions() => [
+    ..._heading(),
+    Text(
+      'Answer what you like. All of it is optional.',
+      style: context.texts.bodySmall,
+    ),
+    for (final q in _resolution.questions) ...[
+      SectionTitle(q.text),
+      switch (q.kind) {
+        Ask.text || Ask.number => TextField(
+          key: ValueKey('q-${q.id}'),
+          controller: _field(q.id),
+          keyboardType: q.kind == Ask.number
+              ? const TextInputType.numberWithOptions(decimal: true)
+              : TextInputType.text,
+          textCapitalization: TextCapitalization.sentences,
+          maxLength: 100,
+          decoration: InputDecoration(hintText: q.hint, counterText: ''),
+        ),
+        Ask.one || Ask.many => Wrap(
+          spacing: Gap.s,
+          runSpacing: Gap.xs,
+          children: [
+            for (final o in q.options)
+              FilterChip(
+                label: Text(o),
+                selected: _answers[q.id]?.contains(o) ?? false,
+                onSelected: (on) => setState(() {
+                  final set = _answers.putIfAbsent(q.id, () => {});
+                  if (q.kind == Ask.one) set.clear();
+                  on ? set.add(o) : set.remove(o);
+                }),
+              ),
+          ],
+        ),
+      },
+    ],
+  ];
+
+  List<Widget> _plan() {
+    final offer = _offer!;
+    final chosen = _chosen;
+    final left = ref.watch(appProvider.select((d) => d.aiRequestsLeft));
+    final aiAllowed =
+        !_resolution.sensitive &&
+        !mentionsAlcohol('${_resolution.title} $_outcome');
+
+    return [
+      ..._heading(),
+      if (offer.insight != null) Text(offer.insight!),
+      if (offer.notice != null) ...[
+        const SizedBox(height: Gap.s),
+        AppCard(
+          borderColor: context.colors.warning,
+          padding: const EdgeInsets.all(Gap.m),
+          child: Text(offer.notice!),
+        ),
+      ],
+      const SizedBox(height: Gap.s),
+      AppCard(
+        onTap: _editOutcome,
+        padding: const EdgeInsets.all(Gap.m),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('My outcome', style: context.texts.bodySmall),
+                  Text(_outcome, style: context.texts.titleSmall),
+                ],
+              ),
+            ),
+            const Icon(Icons.edit_outlined, semanticLabel: 'Edit my outcome'),
+          ],
+        ),
+      ),
+      if (offer.firstSteps.isNotEmpty) ...[
+        const SectionTitle('Which first step feels manageable?'),
+        for (final step in offer.firstSteps)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Gap.s),
+            child: Semantics(
+              selected: _step == step,
+              child: AppCard(
+                borderColor: _step == step ? context.colors.accent : null,
+                onTap: () => setState(() => _selectStep(step)),
+                child: Row(
+                  children: [
+                    Icon(
+                      _step == step
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
+                      color: _step == step
+                          ? context.colors.accent
+                          : context.colors.textMuted,
+                    ),
+                    const SizedBox(width: Gap.card),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(step.title, style: context.texts.titleSmall),
+                          Text(step.detail, style: context.texts.bodySmall),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+      if (_choices.isNotEmpty) ...[
+        SectionTitle(
+          offer.firstSteps.isEmpty ? 'Suggested actions' : 'Add if you like',
+        ),
+        for (final c in _choices) _suggestion(c),
+      ],
+      Wrap(
+        spacing: Gap.s,
+        children: [
+          TextButton.icon(
+            onPressed: _addOwn,
+            icon: const Icon(Icons.add),
+            label: const Text('Add my own'),
+          ),
+          if (aiAllowed)
+            TextButton.icon(
+              onPressed: _busy ? null : () => _suggestSteps(),
+              icon: const Icon(Icons.auto_awesome),
+              label: Text('Suggest steps ($left left)'),
+            ),
+        ],
+      ),
+      const SectionTitle('Your starting plan'),
+      if (chosen.isEmpty)
+        const Text('Pick a first step, or add an action of your own.')
+      else ...[
+        Text(planSize([for (final c in chosen) c.draft])),
+        const SizedBox(height: Gap.s),
+        for (final c in chosen)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(c.draft.title),
+            subtitle: Text(_schedule(c.draft)),
+            trailing: IconButton(
+              tooltip: 'Edit ${c.draft.title}',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _edit(c),
+            ),
+          ),
+        if (offer.milestones.isNotEmpty)
+          Text(
+            'Milestones: ${offer.milestones.join(', ')}.',
+            style: context.texts.bodySmall,
+          ),
+      ],
+    ];
+  }
+
+  static String _schedule(ActionDraft a) => [
+    if (a.minutes != null) '${a.minutes} min',
+    scheduleLabel(a.weekdays, a.perWeek, monthly: a.monthly),
+    if (a.reminderTime != null) 'reminder ${a.reminderTime}',
+  ].join(' · ');
+
+  Widget _suggestion(_Choice c) => Padding(
+    padding: const EdgeInsets.only(bottom: Gap.s),
+    child: AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CheckboxListTile(
+            controlAffinity: ListTileControlAffinity.leading,
+            value: c.on,
+            title: Text(c.draft.title),
+            subtitle: Text(_schedule(c.draft)),
+            onChanged: (on) => setState(() => c.on = on ?? false),
+          ),
+          if (c.on && c.choose != Choose.nothing)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Gap.m, 0, Gap.m, Gap.s),
+              child: switch (c.choose) {
+                Choose.time => TextButton.icon(
+                  onPressed: () => _pickTime(c),
+                  icon: const Icon(Icons.schedule),
+                  label: const Text('Choose time'),
+                ),
+                Choose.day => TextButton.icon(
+                  onPressed: () => _pickDay(c),
+                  icon: const Icon(Icons.calendar_today),
+                  label: const Text('Choose day'),
+                ),
+                Choose.replacement => Wrap(
+                  spacing: Gap.s,
+                  children: [
+                    for (final r in c.replacements)
+                      ChoiceChip(
+                        label: Text(r),
+                        selected: c.draft.title.endsWith(r),
+                        onSelected: (_) => setState(
+                          () => c.draft = c.draft.copyWith(
+                            title: 'Replace scrolling with $r',
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                Choose.nothing => const SizedBox.shrink(),
+              },
+            ),
+        ],
+      ),
+    ),
+  );
+}

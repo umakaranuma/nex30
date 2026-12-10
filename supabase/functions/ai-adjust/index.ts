@@ -3,6 +3,7 @@
 import { metered, text, whole } from "../_shared/ai.ts";
 import { generateJson } from "../_shared/gemini.ts";
 import { json, serveUser } from "../_shared/http.ts";
+import { mentionsAlcohol } from "../_shared/safety.ts";
 
 const MODES: Record<string, string> = {
   easier:
@@ -50,6 +51,12 @@ serveUser(async (userId, body) => {
     .filter((a) => a.action);
   if (!(mode in MODES) || actions.length === 0) {
     return json({ error: "invalid_input" }, 400);
+  }
+
+  if (
+    mentionsAlcohol(body.note, ...actions.flatMap((a) => [a.goal, a.action]))
+  ) {
+    return json({ error: "unsupported_topic" }, 422);
   }
 
   return await metered(userId, async () => {
