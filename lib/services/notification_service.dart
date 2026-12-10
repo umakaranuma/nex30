@@ -1,0 +1,151 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+
+import '../core/utils/dates.dart';
+import '../domain/schedule.dart';
+
+class Reminder {
+  const Reminder(this.at, this.title, this.body);
+  final DateTime at;
+  final String title;
+  final String body;
+}
+
+/// One daily overview (optional) plus reminders the user set on single actions,
+/// only for days that still have something to do.
+List<Reminder> buildReminders(
+  Planner planner, {
+  required String? overviewTime,
+  required DateTime now,
+  int days = 14,
+  int limit = 60,
+}) {
+  DateTime at(DateTime day, String time) {
+    final parts = time.split(':');
+    return DateTime(
+      day.year,
+      day.month,
+      day.day,
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+    );
+  }
+
+  final out = <Reminder>[];
+  for (var i = 0; i < days; i++) {
+    final day = addDays(planner.today, i);
+    final open = [
+      for (final item in planner.itemsOn(day))
+        if (!item.completed && !item.skipped) item,
+    ];
+    if (open.isEmpty) continue;
+    if (overviewTime != null) {
+      out.add(
+        Reminder(
+          at(day, overviewTime),
+          'Your plan for today',
+          open.length == 1
+              ? '${open.single.action.title} is on your list.'
+              : 'You have ${open.length} small steps today.',
+        ),
+      );
+    }
+    for (final item in open) {
+      final time = item.action.reminderTime;
+      if (time != null) {
+        out.add(Reminder(at(day, time), item.action.title, item.goal.title));
+      }
+    }
+  }
+  out.removeWhere((r) => !r.at.isAfter(now));
+  out.sort((a, b) => a.at.compareTo(b.at));
+  // iOS keeps at most 64 pending notifications.
+  return out.take(limit).toList();
+}
+
+/// Local notifications. One-off notifications are scheduled for the coming days
+/// and refreshed on every launch.
+class NotificationService {
+  final _plugin = FlutterLocalNotificationsPlugin();
+  bool _ready = false;
+
+  bool get supported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  Future<void> _init() async {
+    if (_ready) return;
+    tzdata.initializeTimeZones();
+    try {
+      final zone = await FlutterTimezone.getLocalTimezone();
+      tz.setLocalLocation(tz.getLocation(zone.identifier));
+    } catch (e) {
+      debugPrint('Unknown timezone, reminders use UTC: $e');
+    }
+    await _plugin.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('ic_stat_nex30'),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
+      ),
+    );
+    _ready = true;
+  }
+
+  Future<bool> requestPermission() async {
+    if (!supported) return false;
+    await _init();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android != null) {
+      return await android.requestNotificationsPermission() ?? false;
+    }
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    return await ios?.requestPermissions(alert: true, sound: true) ?? false;
+  }
+
+  Future<void> reschedule(List<Reminder> reminders) async {
+    if (!supported) return;
+    await _init();
+    await _plugin.cancelAll();
+
+    var id = 0;
+    for (final r in reminders) {
+      await _plugin.zonedSchedule(
+        id: id++,
+        title: r.title,
+        body: r.body,
+        scheduledDate: tz.TZDateTime(
+          tz.local,
+          r.at.year,
+          r.at.month,
+          r.at.day,
+          r.at.hour,
+          r.at.minute,
+        ),
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'habit_reminders',
+            'Reminders',
+            channelDescription: 'Your daily overview and action reminders',
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+        // Inexact: no exact-alarm permission, which Play restricts.
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    }
+  }
+}

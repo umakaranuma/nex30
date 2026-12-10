@@ -1,0 +1,237 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/config/env.dart';
+import '../core/database/outbox.dart';
+import '../models/models.dart';
+import 'ai.dart';
+import 'goal_builder.dart';
+
+class RemoteSnapshot {
+  RemoteSnapshot(this.profile, this.goals, this.actions, this.logs);
+  final Profile? profile;
+  final List<Goal> goals;
+  final List<GoalAction> actions;
+  final List<ActionLog> logs;
+}
+
+/// Thrown when the server says the user needs Pro for this action.
+class ProRequired implements Exception {
+  const ProRequired();
+}
+
+/// AI runs on the server, which needs to know who is asking.
+class SignInRequired implements Exception {
+  const SignInRequired();
+}
+
+class BackendError implements Exception {
+  const BackendError(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// Everything that talks to Supabase.
+class SupabaseService {
+  SupabaseClient get _db => Supabase.instance.client;
+
+  static Future<void> init() => Supabase.initialize(
+    url: Env.supabaseUrl,
+    publishableKey: Env.supabaseAnonKey,
+  );
+
+  String? get userId => _db.auth.currentUser?.id;
+  String? get email => _db.auth.currentUser?.email;
+
+  Future<void> sendOtp(String email) => _db.auth.signInWithOtp(email: email);
+
+  /// Sends the "Reset Password" email. Says nothing if there is no account.
+  Future<void> sendResetCode(String email) =>
+      _db.auth.resetPasswordForEmail(email);
+
+  Future<void> verifyOtp(String email, String code, {bool reset = false}) =>
+      _db.auth.verifyOTP(
+        type: reset ? OtpType.recovery : OtpType.email,
+        email: email,
+        token: code,
+      );
+
+  Future<void> signInWithPassword(String email, String password) =>
+      _db.auth.signInWithPassword(email: email, password: password);
+
+  /// Needs the session that [verifyOtp] creates.
+  Future<void> setPassword(String password) async {
+    try {
+      await _db.auth.updateUser(UserAttributes(password: password));
+    } on AuthException catch (e) {
+      // Resetting to the password they already have is fine.
+      if (e.code != 'same_password') rethrow;
+    }
+  }
+
+  Future<void> signOut() => _db.auth.signOut();
+
+  Stream<void> get signedOut => _db.auth.onAuthStateChange.where(
+    (e) => e.event == AuthChangeEvent.signedOut,
+  );
+
+  Future<void> push(SyncOp op) async {
+    if (op.isDelete) {
+      await _db.from(op.table).delete().eq('id', op.key);
+    } else if (op.table == 'daily_logs') {
+      await _db.from(op.table).upsert(op.row, onConflict: 'habit_id,log_date');
+    } else {
+      await _db.from(op.table).upsert(op.row);
+    }
+  }
+
+  /// True when retrying the same write can never succeed.
+  static bool isPermanent(Object e) {
+    if (e is! PostgrestException) return false;
+    final code = e.code ?? '';
+    return code.startsWith('22') || // bad data
+        code.startsWith('23') || // constraint
+        code == '42501' || // row-level security
+        code == 'P0001'; // raised by our triggers
+  }
+
+  Future<RemoteSnapshot> pull() async {
+    final uid = userId!;
+    final profile = await _db
+        .from('profiles')
+        .select()
+        .eq('id', uid)
+        .maybeSingle();
+    final goals = await _all('goals');
+    final actions = await _all('actions');
+    final logs = await _all('daily_logs');
+    return RemoteSnapshot(
+      profile == null ? null : Profile.fromJson(profile),
+      goals.map(Goal.fromJson).toList(),
+      actions.map(GoalAction.fromJson).toList(),
+      logs.map(ActionLog.fromJson).toList(),
+    );
+  }
+
+  /// Pages past PostgREST's row cap. RLS limits rows to the signed-in user.
+  Future<List<Map<String, dynamic>>> _all(String table) async {
+    const page = 1000;
+    final rows = <Map<String, dynamic>>[];
+    while (true) {
+      final batch = await _db
+          .from(table)
+          .select()
+          .order('id')
+          .range(rows.length, rows.length + page - 1);
+      rows.addAll(batch);
+      if (batch.length < page) return rows;
+    }
+  }
+
+  Future<AiPlan> plan(GoalAnswers a) async {
+    final data = await _invoke('ai-plan', {
+      'goal_text': a.goal,
+      'kind': a.kind.name,
+      'minutes': a.minutes,
+      'weekdays': a.weekdays,
+      'per_week': a.perWeek,
+      'target_amount': a.targetAmount,
+      'unit': a.unit,
+      'clarification': a.clarification,
+    });
+    final question = data['question'] as String?;
+    if (question != null) {
+      return AiPlan(
+        question: question,
+        options: [for (final o in data['options'] as List? ?? const []) '$o'],
+      );
+    }
+    // The model proposes the actions; the user's own answers set the schedule.
+    final base = buildPlan(a);
+    final perWeek = a.weekdays.isEmpty ? a.perWeek : a.weekdays.length;
+    return AiPlan(
+      plan: base.copyWith(
+        title: data['title'] as String?,
+        actions: [
+          for (final raw in data['actions'] as List)
+            _draft(Map<String, dynamic>.from(raw as Map), a, perWeek),
+        ],
+      ),
+    );
+  }
+
+  ActionDraft _draft(Map<String, dynamic> j, GoalAnswers a, int perWeek) {
+    final title = j['title'] as String;
+    final smallTitle = j['small_title'] as String?;
+    if (a.kind == GoalKind.target) {
+      return ActionDraft(
+        title: title,
+        type: TrackingType.targetNumber,
+        unit: a.unit,
+        weekdays: a.weekdays,
+        perWeek: perWeek,
+      );
+    }
+    final minutes = (j['minutes'] as num?)?.round() ?? a.minutes;
+    final small = (j['small_minutes'] as num?)?.round();
+    if (a.kind == GoalKind.routine) {
+      return ActionDraft.timed(
+        title,
+        minutes,
+        smallTitle: smallTitle,
+        smallMinutes: small,
+        weekdays: a.weekdays,
+        perWeek: perWeek,
+      );
+    }
+    return ActionDraft(
+      title: title,
+      minutes: minutes,
+      smallTitle: smallTitle,
+      smallMinutes: small,
+      weekdays: a.weekdays,
+      perWeek: perWeek,
+    );
+  }
+
+  Future<Advice> advice(
+    AdviceMode mode,
+    List<ActionFacts> facts,
+    String? note,
+  ) async {
+    final data = await _invoke('ai-adjust', {
+      'mode': mode.name,
+      'actions': [for (final f in facts) f.toJson()],
+      'note': note,
+    });
+    return Advice(
+      message: data['message'] as String,
+      index: (data['index'] as num?)?.round() ?? 0,
+      perWeek: (data['per_week'] as num?)?.round(),
+      minutes: (data['minutes'] as num?)?.round(),
+      smallTitle: data['small_title'] as String?,
+    );
+  }
+
+  Future<void> deleteAccount() => _invoke('delete-account', const {});
+
+  Future<Map<String, dynamic>> _invoke(
+    String name,
+    Map<String, dynamic> body,
+  ) async {
+    try {
+      final res = await _db.functions.invoke(name, body: body);
+      return Map<String, dynamic>.from(res.data as Map);
+    } on FunctionException catch (e) {
+      if (e.status == 402) throw const ProRequired();
+      if (e.status == 429) {
+        throw const BackendError(
+          'The AI allowance is used up for now. Try again later.',
+        );
+      }
+      throw const BackendError(
+        'The server could not complete that. Try again.',
+      );
+    }
+  }
+}

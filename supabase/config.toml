@@ -1,0 +1,23 @@
+project_id = "nex30"
+
+[auth.email]
+enable_signup = true
+otp_length = 6
+otp_expiry = 600
+
+# New addresses get "confirmation", returning ones "magic_link": both need the code.
+[auth.email.template.confirmation]
+subject = "Your Nex30 code"
+content_path = "./supabase/templates/otp.html"
+
+[auth.email.template.magic_link]
+subject = "Your Nex30 code"
+content_path = "./supabase/templates/otp.html"
+
+[auth.email.template.recovery]
+subject = "{{ .Token }} is your Nex30 password reset code"
+content_path = "./supabase/templates/reset.html"
+
+# RevenueCat cannot send a Supabase JWT; the function checks its own secret.
+[functions.rc-webhook-sync]
+verify_jwt = false

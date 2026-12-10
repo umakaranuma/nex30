@@ -1,17 +1,176 @@
-# nex30
+# Nex30
 
-A new Flutter project.
+"What do you want to achieve, and what small step can you take today?"
 
-## Getting Started
+Flutter, Supabase, Brevo email OTP, RevenueCat (Google Play Billing) and Gemini.
 
-This project is a starting point for a Flutter application.
+## How it works
 
-A few resources to get you started if this is your first Flutter project:
+- **Three ways to work on a goal:** build a routine, reach a target, or finish
+  something. A target date is optional.
+- **Today** lists the next actions. Each can have a smaller version for busy
+  days, recorded as a small step and never as the full action.
+- **No scores.** The app shows what was done ("2 of 3 completed",
+  "LKR 8,000 of 50,000"). Streaks are off by default.
+- **No sign-in wall.** Everything works on the phone; signing in adds backup and
+  sync.
+- **Weekly review** with at most one suggested change.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Run it now (demo mode)
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+No keys needed. Debug and profile builds keep everything on the device; any
+email and password sign you in (any 6 digits as the code), the AI is a stand-in, and purchases are
+simulated.
+
+```powershell
+flutter run
+```
+
+Release builds without configuration refuse to start, so demo mode cannot ship.
+
+## Project layout
+
+```
+lib/
+  core/        config, theme, router, offline cache and sync queue, widgets
+  domain/      scheduling and progress rules (pure Dart)
+  features/    goals, today, progress, auth, paywall, profile
+  services/    plan builder, AI, supabase, revenuecat, notifications
+  state/       AppController (single source of app state, Riverpod)
+supabase/
+  migrations/  tables, row-level security, server-side limits
+  functions/   ai-plan, ai-adjust, rc-webhook-sync, delete-account
+test/          rules, sync, and a walk through every screen
+```
+
+## Go live
+
+### 1. Client keys
+
+```powershell
+Copy-Item env.example.json env.json
+```
+
+Fill in `env.json` (gitignored). It takes **public** values only: the Supabase
+URL and anon/publishable key, and the RevenueCat public SDK keys.
+
+```powershell
+flutter run --dart-define-from-file=env.json
+```
+
+### 2. Supabase
+
+Install the Supabase CLI, then:
+
+```powershell
+supabase login
+```
+
+```powershell
+supabase link --project-ref YOUR_PROJECT_REF
+```
+
+```powershell
+supabase db push
+```
+
+```powershell
+supabase functions deploy
+```
+
+Set the server secrets. Type them in your own terminal; never commit them.
+
+```powershell
+supabase secrets set GEMINI_API_KEY=your_key REVENUECAT_WEBHOOK_AUTH=a_long_random_string
+```
+
+The AI uses the `gemini-flash-latest` alias. To pin a version, also set
+`GEMINI_MODEL`.
+
+### 3. Check the AI before relying on it
+
+The AI functions have not been run against Gemini. With a signed-in test
+account, check each of these and read the answers:
+
+1. "Help me make a plan" with a clear goal, a vague goal (one question should
+   come back and cost nothing) and each of the three ways of working.
+2. "Make this easier", "Adjust my plan" after a break, and "Review my week".
+3. A wrong `GEMINI_API_KEY`: the app should show an error and the allowance
+   should be unchanged.
+4. The fourth free request: the paywall should open.
+
+Also set a budget alert and a request quota on the Gemini key in Google Cloud.
+The database has its own server-wide monthly cap (`app_limits`).
+
+### 4. Brevo OTP email
+
+In the Supabase dashboard:
+
+1. **Authentication → SMTP**: host `smtp-relay.brevo.com`, port `587`, your
+   Brevo SMTP login, and the SMTP key as password. Use a verified sender.
+2. **Authentication → Email templates**: paste `supabase/templates/otp.html`
+   into both **Confirm signup** and **Magic Link** (new users get the first,
+   returning users the second), and `supabase/templates/reset.html` into
+   **Reset Password**. Upload `nex30-icon.png` from the same folder to a public
+   Storage bucket named `brand`; the emails load it from there.
+3. **Authentication → Providers → Email**: OTP length **6**.
+4. **Authentication → Rate limits**: raise the email limit before launch.
+
+### 5. Google Play and RevenueCat
+
+1. Play Console: one subscription `pro_membership` with base plans
+   `monthly-pro` ($4.99), `annual-pro` ($29.99, add a 7-day free trial offer)
+   and `new-year-90d` ($12.99 every 3 months). Turn on the 7-day grace period.
+2. RevenueCat: entitlement `pro` with all three products. In the current
+   offering use the **Monthly**, **Annual** and **Three Month** package types.
+3. RevenueCat → Integrations → Webhooks:
+   URL `https://YOUR_PROJECT_REF.supabase.co/functions/v1/rc-webhook-sync`,
+   Authorization header = the `REVENUECAT_WEBHOOK_AUTH` value.
+
+### 6. Release build
+
+Create an upload keystore, then `android/key.properties` (gitignored):
+
+```
+storeFile=C:/path/to/upload-keystore.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+```powershell
+flutter build appbundle --release --dart-define-from-file=env.json
+```
+
+### Play Store checklist
+
+- The application id is `com.fynux.nex30`. It is permanent after first upload.
+- Publish a privacy policy and set `PRIVACY_URL` / `TERMS_URL`.
+- Data safety form: email and user content are collected; goal text is sent to
+  Google's Gemini API. Account deletion is in Profile, and Play also asks for a
+  web link where users can request it.
+- New personal developer accounts must run a closed test (12 testers, 14 days)
+  before production. Start it early.
+
+## Plan limits
+
+| | Free | Pro |
+|---|---|---|
+| Active goals | 3 | Unlimited |
+| AI requests | 3 in total | 60 a month |
+| Progress history | 4 weeks | 12 weeks |
+| Reminders, offline use, pause, move, correct past days | Yes | Yes |
+
+Goal and AI limits are enforced in the database. The AI numbers are
+placeholders until real cost per request is measured. If you change a limit,
+change `lib/core/config/env.dart` and the migration together.
+
+## Checks
+
+```powershell
+flutter analyze
+```
+
+```powershell
+flutter test
+```
