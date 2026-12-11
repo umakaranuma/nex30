@@ -11,6 +11,7 @@ class WidgetDesign {
     required this.id,
     required this.name,
     required this.start,
+    required this.middle,
     required this.end,
     required this.border,
     this.text = const Color(0xFFF5F8FB),
@@ -22,8 +23,14 @@ class WidgetDesign {
   /// Stored in the reader's settings and checked by the database.
   final String id;
   final String name;
+
+  /// The background blends from the top corner, through [middle], to the
+  /// bottom one, as the "Today's thought" card does.
   final Color start;
+  final Color middle;
   final Color end;
+
+  List<Color> get colors => [start, middle, end];
   final Color border;
   final Color text;
   final Color muted;
@@ -44,15 +51,17 @@ const widgetDesigns = <WidgetDesign>[
   WidgetDesign(
     id: 'glass_dark',
     name: 'Deep glass',
-    start: Color(0xFF1F3450),
-    end: Color(0xFF122036),
-    border: Color(0xFF536B7F),
+    start: Color(0xFF1E4453),
+    middle: Color(0xFF17283F),
+    end: Color(0xFF24334B),
+    border: Color(0xFF416A76),
     lightLook: WidgetDesign(
       id: 'glass_dark',
       name: 'Deep glass',
-      start: Color(0xFFFFFFFF),
-      end: Color(0xFFE4EEF5),
-      border: Color(0xFFA9C3D4),
+      start: Color(0xFFE0F3F1),
+      middle: Color(0xFFEAF2FA),
+      end: Color(0xFFF1F0FA),
+      border: Color(0xFFA7D3CF),
       text: Color(0xFF101C2B),
       muted: Color(0xFF46586E),
       accent: Color(0xFF0B736E),
@@ -62,7 +71,8 @@ const widgetDesigns = <WidgetDesign>[
     id: 'midnight',
     name: 'Midnight',
     start: Color(0xFF1B2742),
-    end: Color(0xFF0A101F),
+    middle: Color(0xFF0F1830),
+    end: Color(0xFF1F1D42),
     border: Color(0xFF344968),
     accent: Color(0xFF9DB4FF),
   ),
@@ -70,7 +80,8 @@ const widgetDesigns = <WidgetDesign>[
     id: 'teal',
     name: 'Ocean',
     start: Color(0xFF17525C),
-    end: Color(0xFF0C2F38),
+    middle: Color(0xFF0C2F38),
+    end: Color(0xFF173E56),
     border: Color(0xFF62D2CB),
     accent: Color(0xFF8CEBE3),
   ),
@@ -78,7 +89,8 @@ const widgetDesigns = <WidgetDesign>[
     id: 'sunrise',
     name: 'Sunrise',
     start: Color(0xFF8A3B52),
-    end: Color(0xFF3B2250),
+    middle: Color(0xFF52294F),
+    end: Color(0xFF3F2A63),
     border: Color(0xFFE8A27C),
     muted: Color(0xFFF0D3D0),
     accent: Color(0xFFFFC59B),
@@ -87,7 +99,8 @@ const widgetDesigns = <WidgetDesign>[
     id: 'forest',
     name: 'Forest',
     start: Color(0xFF1F4D3A),
-    end: Color(0xFF0F261F),
+    middle: Color(0xFF122F25),
+    end: Color(0xFF1D3F44),
     border: Color(0xFF6FBF8F),
     muted: Color(0xFFC3DACD),
     accent: Color(0xFF9BE3B4),
@@ -96,7 +109,8 @@ const widgetDesigns = <WidgetDesign>[
     id: 'rose',
     name: 'Rose dusk',
     start: Color(0xFF6D2F55),
-    end: Color(0xFF2A1A33),
+    middle: Color(0xFF3B1F40),
+    end: Color(0xFF422A58),
     border: Color(0xFFE58DB4),
     muted: Color(0xFFE9CBDB),
     accent: Color(0xFFFFB0D2),
@@ -104,8 +118,9 @@ const widgetDesigns = <WidgetDesign>[
   WidgetDesign(
     id: 'paper',
     name: 'Palm leaf',
-    start: Color(0xFFF7EBCB),
-    end: Color(0xFFE8D3A2),
+    start: Color(0xFFFBF1D6),
+    middle: Color(0xFFF3E4BC),
+    end: Color(0xFFF2DCC2),
     border: Color(0xFFB98F4E),
     text: Color(0xFF3A2708),
     muted: Color(0xFF65491C),
@@ -115,6 +130,7 @@ const widgetDesigns = <WidgetDesign>[
     id: 'ink',
     name: 'Pure black',
     start: Color(0xFF000000),
+    middle: Color(0xFF000000),
     end: Color(0xFF000000),
     border: Color(0xFF3A3A3A),
     muted: Color(0xFFB0B0B0),
@@ -180,7 +196,7 @@ class WidgetPreview extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [look.start, look.end],
+            colors: look.colors,
           ),
           border: Border.all(color: look.border),
           borderRadius: BorderRadius.circular(compact ? 14 : 20),

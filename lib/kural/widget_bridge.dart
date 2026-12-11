@@ -42,6 +42,7 @@ class KuralWidgetBridge {
       'widget_language': settings.language,
       'widget_theme': design.id,
       'widget_bg_start': hexColor(design.start),
+      'widget_bg_middle': hexColor(design.middle),
       'widget_bg_end': hexColor(design.end),
       'widget_text': hexColor(design.text),
       'widget_muted': hexColor(design.muted),
@@ -50,6 +51,7 @@ class KuralWidgetBridge {
       // while the app is closed.
       'widget_appearance': appearance,
       'widget_light_bg_start': hexColor(light.start),
+      'widget_light_bg_middle': hexColor(light.middle),
       'widget_light_bg_end': hexColor(light.end),
       'widget_light_text': hexColor(light.text),
       'widget_light_muted': hexColor(light.muted),
