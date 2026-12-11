@@ -3,7 +3,8 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 
 import '../core/config/env.dart';
 
-enum PlanKind { monthly, annual, quarter }
+/// In the order the Pro sheet lists them.
+enum PlanKind { monthly, quarter, annual }
 
 class PlanOption {
   const PlanOption({
@@ -11,6 +12,7 @@ class PlanOption {
     required this.priceString,
     required this.price,
     this.trialDays = 0,
+    this.perMonth,
     this.package,
   });
 
@@ -18,20 +20,26 @@ class PlanOption {
   final String priceString;
   final double price;
   final int trialDays;
+
+  /// A longer plan's price worked out for one month, as the store writes it.
+  final String? perMonth;
   final Package? package;
 
   String get title => switch (kind) {
     PlanKind.monthly => 'Monthly',
-    PlanKind.annual => 'Annual',
     PlanKind.quarter => 'Quarterly',
+    PlanKind.annual => 'Yearly',
   };
 
-  String get summary => switch (kind) {
-    PlanKind.monthly => 'Pay as you go, cancel any month',
-    PlanKind.annual =>
-      trialDays > 0 ? 'Best value, $trialDays days free' : 'Best value',
-    PlanKind.quarter => 'Billed every 3 months',
-  };
+  /// How and when the amount is charged.
+  String get summary {
+    final billed = 'billed every $cycle';
+    if (trialDays > 0) return '$trialDays days free, then $billed';
+    if (kind != PlanKind.monthly && perMonth != null) {
+      return '$perMonth a month, $billed';
+    }
+    return 'Billed every $cycle';
+  }
 
   /// For the renewal terms sentence.
   String get cycle => switch (kind) {
@@ -110,6 +118,7 @@ class BillingService {
           priceString: product.priceString,
           price: product.price,
           trialDays: _trialDays(product),
+          perMonth: product.pricePerMonthString,
           package: p,
         ),
       );

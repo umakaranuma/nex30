@@ -14,6 +14,8 @@ import 'package:nex30/kural/quote.dart';
 import 'package:nex30/kural/widget_designs.dart';
 import 'package:nex30/kural/plan_card.dart';
 import 'package:nex30/kural/widget_bridge.dart';
+import 'package:nex30/kural/pro_sheet.dart';
+import 'package:nex30/services/revenuecat_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// The real catalog, held in memory instead of SQLite.
@@ -184,6 +186,22 @@ class _ProController extends KuralController {
   }
 }
 
+/// A signed-in reader whose store sells the three plans.
+class _ShopController extends KuralController {
+  _ShopController(CatalogStore store) : super(store: store);
+
+  @override
+  bool get signedIn => true;
+  @override
+  bool get billingAvailable => true;
+  @override
+  Future<List<PlanOption>> plans() async => const [
+    PlanOption(kind: PlanKind.monthly, priceString: '\$2.00', price: 2),
+    PlanOption(kind: PlanKind.quarter, priceString: '\$5.00', price: 5),
+    PlanOption(kind: PlanKind.annual, priceString: '\$12.00', price: 12),
+  ];
+}
+
 void main() {
   final catalog =
       (jsonDecode(File('assets/data/quotes.json').readAsStringSync()) as List)
@@ -223,6 +241,36 @@ void main() {
     await tester.tap(target);
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the three plans show before the store answers', (tester) async {
+    final controller = await open(tester);
+    showPro(tester.element(find.byType(NavigationBar)), controller);
+    await tester.pumpAndSettle();
+    for (final plan in ['Monthly', 'Quarterly', 'Yearly']) {
+      expect(find.text(plan), findsOneWidget);
+    }
+    for (final amount in [r'$4.99', r'$12.99', r'$29.99']) {
+      expect(find.text(amount), findsOneWidget);
+    }
+    expect(find.text('Save 13%'), findsOneWidget);
+    expect(find.text('Save 49%'), findsOneWidget);
+    expect(find.textContaining('Checkout is not available'), findsOneWidget);
+    expect(find.textContaining('Subscribe for'), findsNothing);
+  });
+
+  testWidgets('store prices replace the listed ones', (tester) async {
+    await open(tester);
+    final shop = _ShopController(_MemoryStore(catalog));
+    showPro(tester.element(find.byType(NavigationBar)), shop);
+    await tester.pumpAndSettle();
+    expect(find.text(r'$12.00'), findsOneWidget);
+    expect(find.text(r'$29.99'), findsNothing);
+    expect(find.text('Save 16%'), findsOneWidget);
+    expect(find.text('Save 50%'), findsOneWidget);
+    expect(find.text(r'Subscribe for $12.00 per year'), findsOneWidget);
+    await tapText(tester, 'Monthly');
+    expect(find.text(r'Subscribe for $2.00 per month'), findsOneWidget);
+  });
 
   testWidgets('a saved quote opens from the profile', (tester) async {
     final controller = await open(tester);
@@ -294,10 +342,10 @@ void main() {
     await tester.pumpAndSettle();
     final chapter = catalog.firstWhere((q) => q.number == 201);
     await tapText(tester, chapter.chapterEnglish);
-    expect(find.text('Make every word yours'), findsOneWidget);
+    expect(find.text('Choose your plan'), findsOneWidget);
     expect(find.text(chapter.tamil), findsNothing);
 
-    await tester.tapAt(const Offset(10, 10));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -411,7 +459,7 @@ void main() {
     expect(controller.settings.theme, 'glass_dark');
 
     await tapText(tester, 'Unlock with Pro');
-    expect(find.text('Make every word yours'), findsOneWidget);
+    expect(find.text('Choose your plan'), findsOneWidget);
   });
 
   testWidgets('a Pro reader picks any design', (tester) async {
@@ -506,9 +554,9 @@ void main() {
       throwsA(isA<ProAccessRequired>()),
     );
     await tapText(tester, 'See another thought now');
-    expect(find.text('Make every word yours'), findsOneWidget);
+    expect(find.text('Choose your plan'), findsOneWidget);
     expect(controller.quoteFor('daily')!.id, today);
-    await tester.tapAt(const Offset(10, 10));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
     await tab(tester, 'Profile');
