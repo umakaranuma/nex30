@@ -2,7 +2,24 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex30/kural/catalog_store.dart';
 import 'package:nex30/kural/quote.dart';
+
+class _Rows extends CatalogStore {
+  final settings = <String, String>{};
+  final rows = <String, Quote>{};
+
+  @override
+  Future<String?> setting(String key) async => settings[key];
+
+  @override
+  Future<void> setSetting(String key, String value) async =>
+      settings[key] = value;
+
+  @override
+  Future<void> saveQuotes(Iterable<Quote> quotes) async =>
+      rows.addAll({for (final quote in quotes) quote.id: quote});
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -34,6 +51,45 @@ void main() {
       );
     }
     expect(quotes.every((q) => !q.pro), isTrue);
+  });
+
+  test('English couplets keep a space between their two lines', () async {
+    final raw = await rootBundle.loadString('assets/data/quotes.json');
+    final kurals = (jsonDecode(raw) as List)
+        .map((item) => Quote.fromJson(item as Map<String, dynamic>))
+        .where((q) => q.type == 'thirukkural');
+    // "feedWith", "done?To", "lore.'Tis", "ISee"
+    final joined = RegExp(r"""[a-z,;:.?!\-]['"]?[A-Z(]|\bI[A-Z]""");
+    expect(
+      [
+        for (final q in kurals)
+          if (joined.hasMatch(q.english)) '${q.number}: ${q.english}',
+      ],
+      isEmpty,
+    );
+    final byNumber = {for (final q in kurals) q.number: q.english};
+    expect(byNumber[412], contains('ear to feed With trifling'));
+    expect(byNumber[69], contains("wisdom's lore,' Far greater"));
+    expect(byNumber[8], contains("men gain, 'Tis hard"));
+  });
+
+  test('installed apps reload corrected text once', () async {
+    final store = _Rows()..settings['quotes_version'] = '4';
+    await store.loadBundled();
+    expect(
+      store.rows['kural-0412']!.english,
+      contains('ear to feed With trifling'),
+    );
+    expect(store.settings['quotes_version'], '4');
+
+    store.rows.clear();
+    await store.loadBundled();
+    expect(store.rows, isEmpty);
+
+    final fresh = _Rows();
+    await fresh.loadBundled();
+    expect(fresh.rows.length, greaterThan(1330));
+    expect(fresh.settings['quotes_version'], '1');
   });
 
   test('free search matches Tamil, English and verse number', () {

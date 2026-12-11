@@ -82,6 +82,13 @@ class Quote {
   String get tamilSource =>
       number == null ? author : 'திருவள்ளுவர் · குறள் $number';
 
+  /// Plain text for the clipboard.
+  String get asText => [
+    tamil,
+    english,
+    if (source.isNotEmpty) '— $source',
+  ].where((line) => line.isNotEmpty).join('\n');
+
   bool matches(String query, {required bool tanglish}) {
     final normalized = query.trim().toLowerCase();
     if (normalized.isEmpty) return true;

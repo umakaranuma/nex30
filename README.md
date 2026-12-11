@@ -42,10 +42,16 @@ Android: `KuralWidgetProvider.kt` is declared in the manifest and uses `home_wid
 
 iOS: `KuralWidget` is a WidgetKit extension with App Group `group.com.fynux.nex30.kuralwidget` and iOS 17 minimum for interactive AppIntent buttons. It has been added to `Runner.xcodeproj`. On a Mac, enable that App Group for both Runner and KuralWidget in Signing & Capabilities, set a development team, then build and test in Xcode. iOS widget refresh times are scheduled requests, not guaranteed exact execution times.
 
+## Lock screen and widget designs
+
+Most Android phones do not allow app widgets on the lock screen, so Nex30 can show today's thought there as a silent notification. The reader turns it on in Widget Studio, which explains it before Android asks for notification permission. `LockScreenThought.kt` refreshes it about once an hour and restores it after a restart. Many phones show lock screen notifications as icons only; the app cannot change that, so it tells the reader where the setting is. iPhone uses the WidgetKit lock screen sizes.
+
+There are eight widget designs; Deep glass is free and the others need Pro. Apply `supabase/migrations/20261212000000_widget_designs.sql` before release, or a Pro reader's new design will not be kept in their account. To add a design, change `lib/kural/widget_designs.dart`, add the matching `kural_widget_<id>.xml` and its line in `KuralWidgetProvider.kt`, and extend the database check.
+
 ## Verification
 
 ```powershell
-flutter test test/kural_catalog_test.dart
+flutter test
 flutter build apk --debug
 ```
 

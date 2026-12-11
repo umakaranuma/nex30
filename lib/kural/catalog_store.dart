@@ -10,57 +10,74 @@ import 'quote.dart';
 class CatalogStore {
   CatalogStore({Database? database}) : _db = database;
 
+  /// Bump whenever the text in assets/data/quotes.json is corrected, so that
+  /// installed apps reload it.
+  static const bundledRevision = '2';
+
   Database? _db;
   Database get db => _db!;
 
   Future<void> open() async {
-    if (_db != null) return;
-    final directory = await getDatabasesPath();
-    _db = await openDatabase(
-      '$directory/nex30_quotes.db',
+    // Not skipped when already open: a failed load is retried.
+    _db ??= await _openFile();
+    await loadBundled();
+  }
+
+  Future<Database> _openFile() async => databaseFactory.openDatabase(
+    '${await getDatabasesPath()}/nex30_quotes.db',
+    options: OpenDatabaseOptions(
       version: 1,
+      // The background refresh opens this file while the app may still be
+      // writing to it. By default a debug build then rolls that write back.
+      rollbackActiveTransactionOnOpen: false,
       onCreate: (db, _) async {
         await db.execute('''
-          create table quotes (
-            id text primary key,
-            payload text not null,
-            kural_number integer,
-            category text not null,
-            is_pro integer not null default 0
-          )
-        ''');
+            create table quotes (
+              id text primary key,
+              payload text not null,
+              kural_number integer,
+              category text not null,
+              is_pro integer not null default 0
+            )
+          ''');
         await db.execute('''
-          create table favorites (
-            owner text not null,
-            quote_id text not null,
-            primary key (owner, quote_id)
-          )
-        ''');
+            create table favorites (
+              owner text not null,
+              quote_id text not null,
+              primary key (owner, quote_id)
+            )
+          ''');
         await db.execute('''
-          create table settings (key text primary key, value text not null)
-        ''');
+            create table settings (key text primary key, value text not null)
+          ''');
         await db.execute('''
-          create table favorite_outbox (
-            owner text not null,
-            quote_id text not null,
-            desired integer not null,
-            primary key (owner, quote_id)
-          )
-        ''');
+            create table favorite_outbox (
+              owner text not null,
+              quote_id text not null,
+              desired integer not null,
+              primary key (owner, quote_id)
+            )
+          ''');
       },
+    ),
+  );
+
+  /// Writes the bundled quotes on first launch and again after a revision bump.
+  /// Rows are replaced by id, so favourites and downloaded Pro quotes stay.
+  Future<void> loadBundled() async {
+    if (await setting('bundled_revision') == bundledRevision) return;
+    final raw = await rootBundle.loadString('assets/data/quotes.json');
+    await saveQuotes(
+      (jsonDecode(raw) as List).cast<Map<String, dynamic>>().map(
+        Quote.fromJson,
+      ),
     );
-    final count = Sqflite.firstIntValue(
-      await db.rawQuery('select count(*) from quotes'),
-    );
-    if (count == 0) {
-      final raw = await rootBundle.loadString('assets/data/quotes.json');
-      final rows = (jsonDecode(raw) as List)
-          .cast<Map<String, dynamic>>()
-          .map(Quote.fromJson)
-          .toList();
-      await saveQuotes(rows);
+    // Keep an existing sync version: resetting it would fetch the server copy
+    // again, which may not carry the correction yet.
+    if (await setting('quotes_version') == null) {
       await setSetting('quotes_version', '1');
     }
+    await setSetting('bundled_revision', bundledRevision);
   }
 
   Future<List<Quote>> allQuotes() async {

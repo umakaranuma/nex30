@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 
 import 'quote.dart';
+import 'widget_designs.dart';
 
 /// Shared storage contract for Flutter, Android RemoteViews and iOS WidgetKit.
 class KuralWidgetBridge {
@@ -26,13 +27,19 @@ class KuralWidgetBridge {
     required bool isPro,
   }) async {
     if (!supported) return;
+    final design = designById(isPro ? settings.theme : 'glass_dark');
     final values = <String, Object>{
       'active_quote_ta': active.tamil,
       'active_quote_en': active.english,
       'active_author': active.tamilSource,
       'active_mood': isPro ? settings.mood : 'daily',
       'widget_language': settings.language,
-      'widget_theme': isPro ? settings.theme : 'glass_dark',
+      'widget_theme': design.id,
+      'widget_bg_start': hexColor(design.start),
+      'widget_bg_end': hexColor(design.end),
+      'widget_text': hexColor(design.text),
+      'widget_muted': hexColor(design.muted),
+      'widget_accent': hexColor(design.accent),
       'widget_font': isPro ? settings.font : 'noto_sans',
       'widget_refresh_rate': isPro ? settings.refreshRate : 'daily',
       'is_pro': isPro,

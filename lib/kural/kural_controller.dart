@@ -6,16 +6,25 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/revenuecat_service.dart';
 import 'catalog_store.dart';
+import 'lock_screen.dart';
 import 'quote.dart';
 import 'widget_bridge.dart';
 
 class ProAccessRequired implements Exception {}
 
 class MoodCollection {
-  const MoodCollection(this.id, this.name, this.mood);
+  const MoodCollection(
+    this.id,
+    this.name,
+    this.mood, {
+    this.quoteIds = const [],
+  });
   final String id;
   final String name;
   final String? mood;
+
+  /// Oldest first.
+  final List<String> quoteIds;
 }
 
 class KuralController extends ChangeNotifier {
@@ -23,12 +32,15 @@ class KuralController extends ChangeNotifier {
     CatalogStore? store,
     this.client,
     KuralWidgetBridge? widgetBridge,
+    LockScreen? lockScreen,
   }) : store = store ?? CatalogStore(),
-       widgetBridge = widgetBridge ?? KuralWidgetBridge();
+       widgetBridge = widgetBridge ?? KuralWidgetBridge(),
+       lockScreen = lockScreen ?? LockScreen();
 
   final CatalogStore store;
   final SupabaseClient? client;
   final KuralWidgetBridge widgetBridge;
+  final LockScreen lockScreen;
   final BillingService billing = BillingService();
 
   List<Quote> _quotes = const [];
@@ -39,15 +51,14 @@ class KuralController extends ChangeNotifier {
   String? _fullName;
   bool _isPro = false;
   bool _ready = false;
-  String? _message;
 
   bool get ready => _ready;
   bool get signedIn => _userId != null;
   bool get isPro => _isPro;
   bool get billingAvailable => billing.available;
+  bool get accountsAvailable => client != null;
   String? get fullName => _fullName;
   String? get email => client?.auth.currentUser?.email;
-  String? get message => _message;
   WidgetSettings get settings => _settings;
   List<MoodCollection> get collections => _collections;
   Set<String> get favoriteIds => _favorites;
@@ -64,6 +75,8 @@ class KuralController extends ChangeNotifier {
     _userId = client?.auth.currentUser?.id;
     if (!signedIn) {
       _settings = WidgetSettings(language: _settings.language);
+    } else {
+      _isPro = await _rememberedPro();
     }
     _favorites = await store.favorites(_owner);
     _ready = true;
@@ -196,10 +209,16 @@ class KuralController extends ChangeNotifier {
     } catch (error) {
       debugPrint('Widget update will retry later: $error');
     }
+    try {
+      await lockScreen.refresh();
+    } catch (error) {
+      // The background isolate has no activity; the native alarm covers it.
+      debugPrint('Lock screen update will retry later: $error');
+    }
   }
 
   Future<void> updateSettings(WidgetSettings settings) async {
-    if (!_isPro &&
+    if (!isPro &&
         (settings.mood != 'daily' ||
             settings.theme != 'glass_dark' ||
             settings.font != 'noto_sans' ||
@@ -244,6 +263,7 @@ class KuralController extends ChangeNotifier {
           profile?['is_pro'] == true &&
           (expires == null || expires.isAfter(DateTime.now().toUtc()));
       _fullName = profile?['full_name'] as String?;
+      await _rememberPro(expires);
       final remoteSettings = await client!
           .from('widget_preferences')
           .select()
@@ -274,11 +294,29 @@ class KuralController extends ChangeNotifier {
         _settings = WidgetSettings(language: _settings.language);
       }
       await _syncFavorites();
-      if (_isPro) await _loadCollections();
+      if (_isPro) {
+        await _loadCollections();
+      } else {
+        _collections = const [];
+      }
       notifyListeners();
     } catch (error) {
       debugPrint('Account sync will retry later: $error');
     }
+  }
+
+  /// So that Pro, and the Pro widget design, survive a start without internet.
+  /// The server still checks every request that needs Pro.
+  Future<void> _rememberPro(DateTime? expires) => store.setSetting(
+    'pro_account',
+    _isPro ? '$_userId|${expires?.toIso8601String() ?? ''}' : '',
+  );
+
+  Future<bool> _rememberedPro() async {
+    final parts = (await store.setting('pro_account') ?? '').split('|');
+    if (parts.length != 2 || parts.first != _userId) return false;
+    final expires = DateTime.tryParse(parts.last);
+    return expires == null || expires.isAfter(DateTime.now().toUtc());
   }
 
   Future<void> _syncFavorites() async {
@@ -340,34 +378,89 @@ class KuralController extends ChangeNotifier {
         .select()
         .eq('user_id', _userId!)
         .order('created_at');
+    final contents = <String, List<String>>{};
+    for (var offset = 0; ; offset += 500) {
+      final page = await client!
+          .from('collection_quotes')
+          .select('collection_id, quote_id')
+          .eq('user_id', _userId!)
+          .order('added_at')
+          .order('quote_id')
+          .range(offset, offset + 499);
+      for (final row in page) {
+        contents
+            .putIfAbsent(row['collection_id'] as String, () => [])
+            .add(row['quote_id'] as String);
+      }
+      if (page.length < 500) break;
+    }
     _collections = [
       for (final row in rows)
         MoodCollection(
           row['id'] as String,
           row['name'] as String,
           row['mood'] as String?,
+          quoteIds: contents[row['id']] ?? const [],
         ),
     ];
   }
 
-  Future<void> createCollection(String name, {String? mood}) async {
-    if (!_isPro) throw ProAccessRequired();
-    await client!.from('user_collections').insert({
-      'user_id': _userId,
-      'name': name.trim(),
-      'mood': mood,
-    });
+  Future<void> _reloadCollections() async {
     await _loadCollections();
     notifyListeners();
   }
 
+  /// Quotes in a collection that this device can show, in the order added.
+  List<Quote> quotesIn(MoodCollection collection) {
+    final byId = {for (final quote in allVisible) quote.id: quote};
+    return [for (final id in collection.quoteIds) ?byId[id]];
+  }
+
+  /// Returns the new collection's id.
+  Future<String> createCollection(String name, {String? mood}) async {
+    if (!isPro) throw ProAccessRequired();
+    final row = await client!
+        .from('user_collections')
+        .insert({'user_id': _userId, 'name': name.trim(), 'mood': mood})
+        .select('id')
+        .single();
+    await _reloadCollections();
+    return row['id'] as String;
+  }
+
+  Future<void> renameCollection(String collectionId, String name) async {
+    if (!isPro) throw ProAccessRequired();
+    await client!
+        .from('user_collections')
+        .update({'name': name.trim()})
+        .eq('id', collectionId);
+    await _reloadCollections();
+  }
+
+  Future<void> deleteCollection(String collectionId) async {
+    if (!isPro) throw ProAccessRequired();
+    await client!.from('user_collections').delete().eq('id', collectionId);
+    await _reloadCollections();
+  }
+
   Future<void> addToCollection(String collectionId, Quote quote) async {
-    if (!_isPro) throw ProAccessRequired();
+    if (!isPro) throw ProAccessRequired();
     await client!.from('collection_quotes').upsert({
       'collection_id': collectionId,
       'user_id': _userId,
       'quote_id': quote.id,
     });
+    await _reloadCollections();
+  }
+
+  Future<void> removeFromCollection(String collectionId, Quote quote) async {
+    if (!isPro) throw ProAccessRequired();
+    await client!
+        .from('collection_quotes')
+        .delete()
+        .eq('collection_id', collectionId)
+        .eq('quote_id', quote.id);
+    await _reloadCollections();
   }
 
   Future<void> sendRegistrationCode(String email) async {
@@ -408,8 +501,10 @@ class KuralController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> sendPasswordReset(String email) async =>
-      client!.auth.resetPasswordForEmail(email.trim());
+  Future<void> sendPasswordReset(String email) async {
+    if (client == null) throw StateError('Account service is unavailable.');
+    await client!.auth.resetPasswordForEmail(email.trim());
+  }
 
   Future<void> finishPasswordReset(
     String email,
@@ -430,6 +525,7 @@ class KuralController extends ChangeNotifier {
     _userId = client!.auth.currentUser?.id;
     _favorites = await store.favorites(_owner);
     await _loadAccount();
+    unawaited(_connectBilling());
     notifyListeners();
   }
 
@@ -458,11 +554,22 @@ class KuralController extends ChangeNotifier {
   Future<bool> purchase(PlanOption plan) async {
     if (!signedIn) throw StateError('Sign in before subscribing.');
     final purchased = await billing.purchase(plan);
-    if (purchased) await refreshAccount();
+    if (purchased) {
+      await refreshAccount();
+      // Pro is granted by the store webhook, which can lag the payment.
+      for (var attempt = 0; attempt < 4 && !_isPro; attempt++) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        await refreshAccount();
+      }
+    }
     return purchased;
   }
 
   Future<bool> restorePurchases() async {
+    if (!billing.available) {
+      throw StateError('Purchases are not available on this device yet.');
+    }
+    await _connectBilling();
     final restored = await billing.restore();
     if (restored) await refreshAccount();
     return restored;
@@ -477,6 +584,7 @@ class KuralController extends ChangeNotifier {
     if (previous != null) await store.clearFavorites(previous);
     await store.removeProQuotes();
     await store.setSetting('pro_synced_for', '');
+    await store.setSetting('pro_account', '');
     _quotes = await store.allQuotes();
     _userId = null;
     _fullName = null;
@@ -493,10 +601,5 @@ class KuralController extends ChangeNotifier {
     if (!signedIn) return;
     await client!.functions.invoke('delete-account', body: const {});
     await signOut();
-  }
-
-  void showMessage(String? message) {
-    _message = message;
-    notifyListeners();
   }
 }

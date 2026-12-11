@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'core/config/env.dart';
 import 'kural/kural_app.dart';
 import 'kural/background_refresh.dart';
+import 'kural/licenses.dart';
 import 'services/supabase_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Env.load();
+  registerContentLicenses();
 
   // A release build without keys must fail loudly, not run in demo mode.
   if (!Env.hasSupabase && !Env.isDemo) {

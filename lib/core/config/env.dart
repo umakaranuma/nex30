@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 /// plain `flutter run` picks it up. A `--dart-define` of the same name wins.
 ///
 /// `env.json` is packaged inside the app: only *public* keys belong in it.
-/// Gemini, service-role, Brevo and webhook secrets live in Supabase.
+/// Service-role, Brevo, OTP and webhook secrets live in Supabase.
 class Env {
   static Map<String, String> _file = const {};
 
@@ -52,14 +52,6 @@ class Env {
   /// Local-only mode for development without a backend. Never in release.
   static bool get isDemo => !hasSupabase && !kReleaseMode;
 
-  /// Help with drinking habits stays out of release builds until someone
-  /// clinically qualified has reviewed its questions and wording. Turn it on
-  /// with `--dart-define=DRINKING_SUPPORT=true`.
-  static const drinkingSupport = bool.fromEnvironment(
-    'DRINKING_SUPPORT',
-    defaultValue: !kReleaseMode,
-  );
-
   static String get revenueCatKey {
     if (kIsWeb) return '';
     return switch (defaultTargetPlatform) {
@@ -70,24 +62,8 @@ class Env {
   }
 }
 
-/// Product-wide constants. Free-tier limits are mirrored in the database
-/// (see supabase/migrations) which is the real enforcement point.
+/// Product-wide constants.
 class AppConfig {
   static const appName = 'Nex30';
-  static const freeActiveGoals = 3;
-
-  /// Lifetime trial for free accounts.
-  static const freeAiTrial = 2;
-
-  /// Missed days a free account can make up each month.
-  static const freeRecoveries = 1;
-
-  /// Weeks of history on the Progress screen.
-  static const freeHistoryWeeks = 4;
-  static const proHistoryWeeks = 12;
-
-  /// Per calendar month with Pro. Placeholder until AI cost is measured.
-  static const proAiMonthly = 60;
-
   static const proEntitlement = 'pro';
 }

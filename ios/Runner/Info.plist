@@ -14,8 +14,8 @@
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Nex30 uses the photo you choose as a Vision Board cover. It stays on your phone.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Nex30 saves a quote image to your photos when you choose Save Image.</string>
 	<key>CFBundleName</key>
 	<string>nex30</string>
 	<key>CFBundlePackageType</key>

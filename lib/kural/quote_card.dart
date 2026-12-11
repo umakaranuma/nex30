@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'kural_controller.dart';
 import 'kural_theme.dart';
 import 'quote.dart';
+import 'sheets.dart';
 
 class QuoteCard extends StatelessWidget {
   const QuoteCard({
@@ -10,14 +12,14 @@ class QuoteCard extends StatelessWidget {
     required this.quote,
     required this.controller,
     this.featured = false,
-    this.onStyle,
+    this.onShare,
     this.onDetails,
   });
 
   final Quote quote;
   final KuralController controller;
   final bool featured;
-  final VoidCallback? onStyle;
+  final VoidCallback? onShare;
   final VoidCallback? onDetails;
 
   @override
@@ -109,25 +111,38 @@ class QuoteCard extends StatelessWidget {
             const SizedBox(height: 14),
             const Divider(color: KuralColors.line, height: 1),
             const SizedBox(height: 8),
+            // The actions wrap rather than overflow on narrow screens and
+            // with large text.
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _Action(
-                  icon: saved
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  label: saved ? 'Saved' : 'Favorite',
-                  onTap: () => controller.toggleFavorite(quote),
-                ),
-                _Action(
-                  icon: Icons.ios_share_rounded,
-                  label: 'Share',
-                  onTap: onStyle,
-                ),
-                _Action(
-                  icon: Icons.palette_outlined,
-                  label: 'Style',
-                  onTap: onStyle,
+                Expanded(
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      _Action(
+                        icon: saved
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        label: saved ? 'Saved' : 'Favorite',
+                        onTap: () => controller.toggleFavorite(quote),
+                      ),
+                      _Action(
+                        icon: Icons.ios_share_rounded,
+                        label: 'Share',
+                        onTap: onShare,
+                      ),
+                      _Action(
+                        icon: Icons.copy_rounded,
+                        label: 'Copy',
+                        onTap: () async {
+                          await Clipboard.setData(
+                            ClipboardData(text: quote.asText),
+                          );
+                          if (context.mounted) toast(context, 'Quote copied');
+                        },
+                      ),
+                    ],
+                  ),
                 ),
                 if (onDetails != null)
                   IconButton(

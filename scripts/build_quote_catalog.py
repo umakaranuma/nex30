@@ -9,6 +9,7 @@ free Nex30 quotes are appended for offline use; Pro quotes stay server-side.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import unicodedata
 from pathlib import Path
@@ -30,6 +31,29 @@ MOOD_CHAPTERS = {
 
 def clean(value: str) -> str:
     return unicodedata.normalize("NFC", " ".join(value.split())).strip()
+
+
+# The source lost the line break in many couplets ("to feedWith"). These are the
+# places where the first line ends by closing a quotation, so the space follows
+# the quote mark. Everywhere else it goes before the second line.
+CLOSING_QUOTE = {69, 516, 661, 662, 976, 1316}
+LINE_BREAK = re.compile(
+    r"""
+      (?<=[^\s(\-])(?=['"][A-Z])    # lore.'Tis   an opening quote
+    | (?<=[a-z])(?=[A-Z(])          # feedWith
+    | (?<=\bI)(?=[A-Z][a-z])         # ISee
+    | (?<=[,;:.?!])(?=[A-Z(])       # done?To
+    | (?<=-)(?=['"]?[A-Z])          # due,'-They
+    """,
+    re.VERBOSE,
+)
+
+
+def unjoin(couplet: str, number: int) -> str:
+    """Puts the space back between the two lines of an English couplet."""
+    if number in CLOSING_QUOTE:
+        return re.sub(r"""(?<=\S['"])(?=[A-Z])""", " ", couplet)
+    return LINE_BREAK.sub(" ", couplet)
 
 
 def chapters() -> dict[int, dict]:
@@ -64,7 +88,7 @@ def build() -> list[dict]:
         number = row["Number"]
         chapter = by_number[number]
         tamil = clean(row["Line1"]) + "\n" + clean(row["Line2"])
-        english = clean(row["couplet"])
+        english = clean(unjoin(row["couplet"], number))
         if not tamil.strip() or not english:
             raise ValueError(f"Missing verse text for Kural {number}")
         chapter_number = chapter["chapter_number"]

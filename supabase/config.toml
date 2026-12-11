@@ -19,9 +19,6 @@ subject = "{{ .Token }} is your Nex30 password reset code"
 content_path = "./supabase/templates/reset.html"
 
 # RevenueCat cannot send a Supabase JWT; the function checks its own secret.
-[functions.rc-webhook-sync]
-verify_jwt = false
-
 [functions.revenuecat-webhook]
 verify_jwt = false
 

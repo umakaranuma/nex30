@@ -3,20 +3,20 @@
     android:id="@+id/widget_body" android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:padding="16dp" android:background="@drawable/kural_widget_background">
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="✦  Nex30" android:textColor="#59D2CC" android:textSize="12sp" android:textStyle="bold" />
-    <TextView android:id="@+id/widget_tamil" android:layout_width="match_parent" android:layout_height="0dp"
+        android:id="@+id/widget_label" android:text="✦  Nex30" android:textColor="#59D2CC" android:textSize="12sp" android:textStyle="bold" />
+    <TextView android:id="@+id/widget_tamil" android:text="அகர முதல எழுத்தெல்லாம் ஆதி பகவன் முதற்றே உலகு." android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:layout_marginTop="10dp" android:gravity="center_vertical"
         android:maxLines="4" android:ellipsize="end" android:fontFamily="@font/noto_sans_tamil"
         android:textColor="#F5F8FB" android:textSize="17sp" />
     <TextView android:id="@+id/widget_english" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:maxLines="2" android:ellipsize="end" android:textColor="#C4D1DF" android:textSize="11sp" />
-    <TextView android:id="@+id/widget_author" android:layout_width="match_parent" android:layout_height="wrap_content"
+    <TextView android:id="@+id/widget_author" android:text="திருவள்ளுவர் · குறள் 1" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="6dp" android:textColor="#9FB1C4" android:textSize="10sp" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="8dp" android:orientation="horizontal">
-        <TextView android:id="@+id/mood_daily" style="@style/KuralWidgetMood" android:text="Daily" />
-        <TextView android:id="@+id/mood_sad" style="@style/KuralWidgetMood" android:text="Sad" />
-        <TextView android:id="@+id/mood_focus" style="@style/KuralWidgetMood" android:text="Focus" />
-        <TextView android:id="@+id/mood_calm" style="@style/KuralWidgetMood" android:text="Calm" />
+        <TextView android:id="@+id/mood_daily" android:visibility="gone" style="@style/KuralWidgetMood" android:text="Daily" />
+        <TextView android:id="@+id/mood_sad" android:visibility="gone" style="@style/KuralWidgetMood" android:text="Sad" />
+        <TextView android:id="@+id/mood_focus" android:visibility="gone" style="@style/KuralWidgetMood" android:text="Focus" />
+        <TextView android:id="@+id/mood_calm" android:visibility="gone" style="@style/KuralWidgetMood" android:text="Calm" />
     </LinearLayout>
 </LinearLayout>

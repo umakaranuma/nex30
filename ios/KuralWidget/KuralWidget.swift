@@ -12,6 +12,23 @@ struct KuralEntry: TimelineEntry {
     let mood: String
     let language: String
     let isPro: Bool
+    let background: [Color]
+    let text: Color
+    let muted: Color
+    let accent: Color
+
+    /// The line to lead with, in the reader's language.
+    var primary: String { language == "english" ? english : tamil }
+}
+
+private extension Color {
+    /// Reads the "#RRGGBB" strings the app publishes for the chosen design.
+    init(hex: String) {
+        let value = UInt32(hex.dropFirst(), radix: 16) ?? 0
+        self.init(red: Double((value >> 16) & 0xFF) / 255,
+                  green: Double((value >> 8) & 0xFF) / 255,
+                  blue: Double(value & 0xFF) / 255)
+    }
 }
 
 struct KuralProvider: TimelineProvider {
@@ -46,8 +63,16 @@ struct KuralProvider: TimelineProvider {
             english = pool[index]["en"] ?? english
             author = pool[index]["author"] ?? author
         }
+        func color(_ key: String, _ fallback: String) -> Color {
+            Color(hex: prefs?.string(forKey: key) ?? fallback)
+        }
         return KuralEntry(date: date, tamil: tamil, english: english, author: author,
-                          mood: mood, language: prefs?.string(forKey: "widget_language") ?? "bilingual", isPro: pro)
+                          mood: mood, language: prefs?.string(forKey: "widget_language") ?? "bilingual",
+                          isPro: pro,
+                          background: [color("widget_bg_start", "#1F3450"), color("widget_bg_end", "#122036")],
+                          text: color("widget_text", "#F5F8FB"),
+                          muted: color("widget_muted", "#B8C7D6"),
+                          accent: color("widget_accent", "#59D2CC"))
     }
 }
 
@@ -68,33 +93,54 @@ struct SelectMoodIntent: AppIntent {
 }
 
 struct KuralWidgetView: View {
+    @Environment(\.widgetFamily) private var family
     let entry: KuralEntry
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("✦  Nex30").font(.caption2.bold()).foregroundStyle(Color(red: 0.35, green: 0.82, blue: 0.80))
-            Text(entry.language == "english" ? entry.english : entry.tamil)
-                .font(.system(size: 16, weight: .semibold)).lineLimit(4).foregroundStyle(.white)
-            if entry.language == "bilingual" {
-                Text(entry.english).font(.caption2).lineLimit(2).foregroundStyle(.white.opacity(0.75))
+        switch family {
+        // The lock screen draws these in one tint, with very little room.
+        case .accessoryInline:
+            Text(entry.primary)
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 1) {
+                Text(entry.primary).font(.system(size: 13, weight: .semibold))
+                    .lineLimit(3).minimumScaleFactor(0.8)
+                Text(entry.author).font(.system(size: 10)).lineLimit(1).opacity(0.7)
             }
-            Text(entry.author).font(.caption2).lineLimit(1).foregroundStyle(.white.opacity(0.65))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .containerBackground(for: .widget) { Color.clear }
+        default:
+            home
+        }
+    }
+
+    private var home: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("✦  Nex30").font(.caption2.bold()).foregroundStyle(entry.accent)
+            Text(entry.primary)
+                .font(.system(size: 16, weight: .semibold)).lineLimit(4).foregroundStyle(entry.text)
+            if entry.language == "bilingual" {
+                Text(entry.english).font(.caption2).lineLimit(2).foregroundStyle(entry.muted)
+            }
+            Text(entry.author).font(.caption2).lineLimit(1).foregroundStyle(entry.muted)
             if entry.isPro {
-                if #available(iOS 17.0, *) {
-                    HStack(spacing: 5) {
-                        ForEach(["daily", "sad", "focus", "calm"], id: \.self) { mood in
-                            Button(intent: SelectMoodIntent(mood: mood)) {
-                                Text(mood.capitalized).font(.system(size: 9)).padding(5)
-                                    .background(entry.mood == mood ? Color.teal.opacity(0.5) : Color.white.opacity(0.12))
-                                    .clipShape(RoundedRectangle(cornerRadius: 7))
-                            }.buttonStyle(.plain)
-                        }
+                HStack(spacing: 5) {
+                    ForEach(["daily", "sad", "focus", "calm"], id: \.self) { mood in
+                        Button(intent: SelectMoodIntent(mood: mood)) {
+                            Text(mood.capitalized).font(.system(size: 9)).padding(5)
+                                .foregroundStyle(entry.text)
+                                .background(entry.mood == mood ? entry.accent.opacity(0.4) : entry.text.opacity(0.12))
+                                .clipShape(RoundedRectangle(cornerRadius: 7))
+                        }.buttonStyle(.plain)
                     }
                 }
             }
         }
-        .padding(12)
+        .padding(4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .containerBackground(for: .widget) { Color(red: 0.08, green: 0.14, blue: 0.22) }
+        .containerBackground(for: .widget) {
+            LinearGradient(colors: entry.background, startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
     }
 }
 
@@ -107,6 +153,6 @@ struct KuralWidget: Widget {
         }
         .configurationDisplayName("Nex30 thought")
         .description("A Tamil thought for your day")
-        .supportedFamilies([.systemMedium, .systemLarge, .accessoryRectangular])
+        .supportedFamilies([.systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
     }
 }

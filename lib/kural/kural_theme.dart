@@ -45,7 +45,12 @@ ThemeData kuralTheme() {
     chipTheme: ChipThemeData(
       backgroundColor: KuralColors.surface,
       selectedColor: KuralColors.accentDark,
-      labelStyle: const TextStyle(color: KuralColors.text, fontSize: 13),
+      labelStyle: const TextStyle(
+        fontFamily: 'PlusJakartaSans',
+        fontFamilyFallback: ['NotoSansTamil'],
+        color: KuralColors.text,
+        fontSize: 13,
+      ),
       side: const BorderSide(color: KuralColors.line),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(40)),
     ),
