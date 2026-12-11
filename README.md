@@ -19,11 +19,15 @@ Flutter, Supabase, Brevo email OTP, RevenueCat (Google Play Billing) and Gemini.
 - **Plans are chosen, not assigned:** a first step, optional actions with their
   own days or times, and a summary before anything starts. All editable
   without AI. Resolutions not started now are saved for later.
-- **Today** combines every resolution into one short list. Weekly and monthly
-  actions appear only on their days.
-- **Three separate answers** on Progress: am I following the plan, am I getting
-  closer (screen time, money or 1–5 answers that the user records), and does
-  the plan need changing. Steps done are never treated as proof of a result.
+- **Three tabs about one resolution at a time**, switched from the top:
+  **Today** (the next step, with one button), **Journey** (how it is going and
+  one thing to improve) and **My plan** (their words, their reason, steps,
+  times and notifications).
+- **Praise after each step**, with milestones and "how did it feel?". A step
+  that keeps feeling hard is offered smaller.
+- **Notifications** the person sets: a morning plan, an evening "did you do
+  it?", a time per step, and a good word the morning after a good day.
+- Steps done are never treated as proof of a result.
 - **Weekly review** shows current and suggested plans side by side and changes
   nothing until accepted.
 - **No sign-in wall.** Everything works on the phone; signing in adds backup and
@@ -147,7 +151,7 @@ account, check each of these and read the answers:
 1. "Suggest steps" on a plan, for a clear and a vague resolution (one question
    should come back and cost nothing).
 2. "Make this easier", and "Review my progress" in the weekly review.
-3. "Ask AI coach" under Progress: the advice should match the records.
+3. "Ask the AI coach" under Journey: the advice should match the records.
 4. A wrong `GEMINI_API_KEY`: the app should show an error and the allowance
    should be unchanged.
 5. The third free request: the paywall should open.
@@ -213,7 +217,7 @@ flutter build appbundle --release
 | | Free | Pro |
 |---|---|---|
 | Active resolutions | 3 | Unlimited |
-| AI requests | 3 in total | 60 a month |
+| AI requests | 2 in total | 60 a month |
 | Progress history | 4 weeks | 12 weeks |
 | Reminders, offline use, pause, move, correct past days | Yes | Yes |
 

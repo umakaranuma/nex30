@@ -13,6 +13,7 @@ import '../../domain/schedule.dart';
 import '../../models/models.dart';
 import '../../state/app_controller.dart';
 import '../goals/adjust_sheet.dart';
+import 'praise_screen.dart';
 import 'step_details.dart';
 import 'step_note.dart';
 import 'today_controls.dart';
@@ -23,274 +24,249 @@ bool _addsAmount(DayItem item) =>
     item.goal.kind == GoalKind.target &&
     item.action.type == TrackingType.targetNumber;
 
-/// "2 of 3 this week", "LKR 8,000 of 50,000", "Task 2 of 5".
-String _progressLine(AppData data, DayItem item) {
+/// "10 min · 2 of 7 this week", "LKR 8,000 of 50,000", "Task 2 of 5".
+String _meta(AppData data, DayItem item) {
   final p = data.planner;
   final goal = item.goal;
-  switch (goal.kind) {
-    case GoalKind.target:
-      return goalFact(p, goal);
-    case GoalKind.project:
-      return '${p.finishedTasks(goal)} of '
-          '${plural(p.actionsOf(goal).length, 'task')} completed';
-    case GoalKind.routine:
-      final w = p.week(goal, item.action, weekStart(data.today));
-      return [
-        '${w.done} of ${w.planned} this week',
-        if (w.small > 0) plural(w.small, 'small step'),
-      ].join(' · ');
+  final log = item.log;
+  return [
+    if (item.action.minutes != null) '${item.action.minutes} min',
+    switch (goal.kind) {
+      GoalKind.target => goalFact(p, goal),
+      GoalKind.project =>
+        '${p.finishedTasks(goal)} of '
+            '${plural(p.actionsOf(goal).length, 'task')} completed',
+      GoalKind.routine => () {
+        final w = p.week(goal, item.action, weekStart(data.today));
+        return '${w.done} of ${w.planned} this week';
+      }(),
+    },
+    if (log != null && log.hasEffort && !_addsAmount(item))
+      logSummary(item.action, log, goal.kind),
+  ].join(' · ');
+}
+
+IconData _icon(DayItem item) => actionArt(
+  item.action.title,
+  item.goal.resolution,
+  item.goal.title,
+  item.goal.area,
+).$1;
+
+/// Everything else that can be done with a step.
+Future<void> showStepMenu(
+  BuildContext context,
+  WidgetRef ref,
+  DayItem item,
+) async {
+  final action = item.action;
+  final choice = await showActionSheet(
+    context,
+    title: action.title,
+    actions: [
+      const SheetAction('details', Icons.bar_chart_outlined, 'See details'),
+      if (action.type == TrackingType.duration)
+        const SheetAction('done', Icons.check_circle_outline, 'Mark done'),
+      if (!_addsAmount(item))
+        const SheetAction('smaller', Icons.compress, 'Make it smaller'),
+      const SheetAction('note', Icons.sticky_note_2_outlined, 'Add a note'),
+      if (!(item.log?.hasEffort ?? false))
+        const SheetAction('move', Icons.event_repeat, 'Move'),
+      const SheetAction('skip', Icons.skip_next_outlined, 'Skip today'),
+      const SheetAction('easier', Icons.spa_outlined, 'Make this easier'),
+    ],
+  );
+  if (choice == null || !context.mounted) return;
+  final app = ref.read(appProvider.notifier);
+  switch (choice) {
+    case 'details':
+      await showStepDetails(context, item);
+    case 'done':
+      await runStep(
+        context,
+        item,
+        () => app.toggleDone(action, date: item.date),
+      );
+    case 'note':
+      await editNote(
+        context,
+        app,
+        action,
+        item.date,
+        initial: noteOf(item.log),
+      );
+    case 'smaller':
+      await runStep(context, item, () => showSmallerStep(context, item));
+    case 'move':
+      await showMoveSheet(context, ref, item);
+    case 'skip':
+      await showSkipSheet(context, ref, item);
+    case 'easier':
+      await showAdjustSheet(context, action);
   }
 }
 
-/// One thing to do: what it is, and the one control it needs.
-class ActionCard extends ConsumerStatefulWidget {
-  const ActionCard({super.key, required this.item});
+class _MoreButton extends ConsumerWidget {
+  const _MoreButton(this.item);
 
   final DayItem item;
 
   @override
-  ConsumerState<ActionCard> createState() => _ActionCardState();
+  Widget build(BuildContext context, WidgetRef ref) => IconButton(
+    tooltip: 'More for ${item.action.title}',
+    icon: Icon(Icons.more_horiz, color: context.colors.textMuted),
+    onPressed: () => showStepMenu(context, ref, item),
+  );
 }
 
-class _ActionCardState extends ConsumerState<ActionCard> {
-  bool? _stepsOpen;
+/// The one thing to do now, large, with a button that says what it does.
+class NextStepCard extends ConsumerWidget {
+  const NextStepCard({super.key, required this.item});
+
+  final DayItem item;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(appProvider);
-    final item = widget.item;
+    final c = context.colors;
     final action = item.action;
-    final log = item.log;
-    final partial = log != null && log.hasEffort;
-    final steps = action.type == TrackingType.subTasks;
-    // Open to begin with for those who asked for bite-size steps.
-    final open = _stepsOpen ?? data.about.wantsSteps;
-    final done = log?.doneSubTasks.length ?? 0;
-    final extra = [
-      if (partial && !_addsAmount(item))
-        logSummary(action, log, item.goal.kind),
-      ?log?.note,
-    ].join(' · ');
+    final time = action.reminderTime;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Gap.radius),
+        border: Border.all(color: c.primary.withValues(alpha: 0.4)),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            // Opaque at both ends, or the middle turns grey.
+            Color.alphaBlend(c.primary.withValues(alpha: 0.12), c.card),
+            c.card,
+          ],
+        ),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Gap.radius),
+          onTap: () => showStepDetails(context, item),
+          child: Padding(
+            padding: const EdgeInsets.all(Gap.m),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ExcludeSemantics(
+                      child: IconTile(_icon(item), color: c.primary, size: 48),
+                    ),
+                    const SizedBox(width: Gap.card),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            time == null ? 'Your next step' : 'Next, at $time',
+                            style: context.texts.labelLarge?.copyWith(
+                              color: c.primary,
+                            ),
+                          ),
+                          Text(action.title, style: context.texts.titleLarge),
+                          const SizedBox(height: 2),
+                          Text(
+                            _meta(data, item),
+                            style: context.texts.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    _MoreButton(item),
+                  ],
+                ),
+                if (action.type == TrackingType.subTasks)
+                  _Checklist(item: item),
+                const SizedBox(height: Gap.m),
+                StepControls(item: item, big: true),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-    // A small counter needs a line of its own; one button sits beside.
+/// A later step: a small row with its own tick.
+class StepRow extends ConsumerWidget {
+  const StepRow({super.key, required this.item});
+
+  final DayItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final action = item.action;
+    // A small counter needs a line of its own.
     final counter =
         action.type == TrackingType.targetNumber &&
         !_addsAmount(item) &&
         action.target <= 20;
-    final controls = _Controls(item: item);
-    final (icon, _) = actionArt(
-      action.title,
-      item.goal.resolution,
-      item.goal.title,
-      item.goal.area,
-    );
-    final c = context.colors;
-    // This week's sessions as a strip, one piece for each.
-    final week = item.goal.kind == GoalKind.routine
-        ? data.planner.week(item.goal, action, weekStart(data.today))
-        : null;
-    final header = Row(
-      children: [
-        ExcludeSemantics(child: _Badge(icon)),
-        const SizedBox(width: Gap.card),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(action.title, style: context.texts.titleSmall),
-                  ),
-                  // Says the card opens.
-                  Icon(
-                    Icons.chevron_right,
-                    size: 18,
-                    color: c.textMuted,
-                    semanticLabel: 'See details',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(
-                [
-                  if (action.minutes != null) '${action.minutes} min',
-                  _progressLine(data, item),
-                ].join(' · '),
-                style: context.texts.bodySmall,
-              ),
-              if (extra.isNotEmpty)
-                Text(
-                  extra,
-                  style: context.texts.bodySmall?.copyWith(color: c.primary),
-                ),
-            ],
-          ),
-        ),
-        if (!counter) ...[const SizedBox(width: Gap.s), controls],
-        _menu(context),
-      ],
-    );
-
+    final controls = StepControls(item: item);
     return AppCard(
       onTap: () => showStepDetails(context, item),
       borderColor: c.border.withValues(alpha: 0.45),
-      padding: const EdgeInsets.fromLTRB(Gap.card, Gap.card, 2, Gap.card),
+      padding: const EdgeInsets.fromLTRB(Gap.card, Gap.s, 2, Gap.s),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          header,
-          if (week != null && week.planned > 1 && week.planned <= 14) ...[
-            const SizedBox(height: Gap.card),
-            Padding(
-              padding: const EdgeInsets.only(right: 10),
-              child: _WeekStrip(
-                planned: week.planned,
-                done: week.done,
-                small: week.small,
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: IconTile(_icon(item), color: c.primary, size: 36),
               ),
-            ),
-          ],
-          if (counter) ...[
-            const SizedBox(height: Gap.card),
-            Padding(
-              padding: const EdgeInsets.only(right: Gap.s),
-              child: Align(alignment: Alignment.centerRight, child: controls),
-            ),
-          ],
-          if (steps) ...[
-            const Divider(height: Gap.l),
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => setState(() => _stepsOpen = !open),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, Gap.s, 6, Gap.s),
-                child: Row(
+              const SizedBox(width: Gap.card),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '$done of ${action.subTasks.length} done',
-                      style: context.texts.labelLarge,
-                    ),
-                    const SizedBox(width: Gap.card),
-                    Expanded(
-                      child: LinearProgressIndicator(
-                        value: action.subTasks.isEmpty
-                            ? 0
-                            : done / action.subTasks.length,
-                        minHeight: 6,
-                        borderRadius: BorderRadius.circular(99),
-                        backgroundColor: c.border,
+                    Text(action.title, style: context.texts.titleSmall),
+                    if (action.reminderTime != null)
+                      Text(
+                        'at ${action.reminderTime}',
+                        style: context.texts.bodySmall,
                       ),
-                    ),
-                    const SizedBox(width: Gap.s),
-                    Icon(
-                      open ? Icons.expand_less : Icons.expand_more,
-                      color: c.textMuted,
-                    ),
                   ],
                 ),
               ),
+              if (!counter) ...[const SizedBox(width: Gap.s), controls],
+              _MoreButton(item),
+            ],
+          ),
+          if (counter)
+            Padding(
+              padding: const EdgeInsets.only(top: Gap.s, right: Gap.s),
+              child: Align(alignment: Alignment.centerRight, child: controls),
             ),
-            if (open) _Checklist(item: item),
-          ],
         ],
       ),
     );
   }
-
-  Widget _menu(BuildContext context) {
-    final item = widget.item;
-    final action = item.action;
-    return IconButton(
-      tooltip: 'More for ${action.title}',
-      icon: Icon(Icons.more_vert, size: 20, color: context.colors.textMuted),
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 36, minHeight: 48),
-      onPressed: () async {
-        final choice = await showActionSheet(
-          context,
-          title: action.title,
-          actions: [
-            const SheetAction(
-              'details',
-              Icons.bar_chart_outlined,
-              'See details',
-            ),
-            if (action.type == TrackingType.duration)
-              const SheetAction(
-                'done',
-                Icons.check_circle_outline,
-                'Mark done',
-              ),
-            if (!_addsAmount(item))
-              const SheetAction('smaller', Icons.compress, 'Make it smaller'),
-            const SheetAction(
-              'note',
-              Icons.sticky_note_2_outlined,
-              'Add a note',
-            ),
-            if (!(item.log?.hasEffort ?? false))
-              const SheetAction('move', Icons.event_repeat, 'Move'),
-            const SheetAction('skip', Icons.skip_next_outlined, 'Skip today'),
-            const SheetAction('easier', Icons.spa_outlined, 'Make this easier'),
-            const SheetAction('open', Icons.open_in_new, 'Open resolution'),
-            const SheetAction(
-              'pause',
-              Icons.pause_circle_outline,
-              'Pause resolution',
-            ),
-          ],
-        );
-        if (choice == null || !context.mounted) return;
-        final app = ref.read(appProvider.notifier);
-        switch (choice) {
-          case 'details':
-            await showStepDetails(context, item);
-          case 'done':
-            final messenger = ScaffoldMessenger.of(context);
-            final navigator = Navigator.of(context);
-            await app.toggleDone(action, date: item.date);
-            offerNote(messenger, navigator, app, action, item.date);
-          case 'note':
-            await editNote(
-              context,
-              app,
-              action,
-              item.date,
-              initial: noteOf(item.log),
-            );
-          case 'smaller':
-            await showSmallerStep(context, item);
-          case 'move':
-            await showMoveSheet(context, ref, item);
-          case 'skip':
-            await showSkipSheet(context, ref, item);
-          case 'easier':
-            await showAdjustSheet(context, action);
-          case 'open':
-            openGoal(context, item.goal.id);
-          case 'pause':
-            await app.setStatus(item.goal, GoalStatus.paused);
-            if (context.mounted) {
-              showMessage(context, 'Paused. Resume it from Goals.');
-            }
-        }
-      },
-    );
-  }
 }
 
-class _Controls extends ConsumerStatefulWidget {
-  const _Controls({required this.item});
+class StepControls extends ConsumerStatefulWidget {
+  const StepControls({super.key, required this.item, this.big = false});
 
   final DayItem item;
 
+  /// A full-width button with words, for the next step on Today.
+  final bool big;
+
   @override
-  ConsumerState<_Controls> createState() => _ControlsState();
+  ConsumerState<StepControls> createState() => _StepControlsState();
 }
 
-class _ControlsState extends ConsumerState<_Controls> {
+class _StepControlsState extends ConsumerState<StepControls> {
   Timer? _ticker;
   bool _stopping = false;
 
@@ -302,35 +278,48 @@ class _ControlsState extends ConsumerState<_Controls> {
 
   Future<void> _done() async {
     HapticFeedback.mediumImpact();
-    // Taken first: this card leaves the list once the step is done.
     final app = ref.read(appProvider.notifier);
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final item = widget.item;
-    await app.toggleDone(item.action, date: item.date);
-    offerNote(messenger, navigator, app, item.action, item.date);
+    await runStep(
+      context,
+      item,
+      () => app.toggleDone(item.action, date: item.date),
+    );
   }
 
   Future<void> _timer() async {
     HapticFeedback.selectionClick();
-    await ref.read(appProvider.notifier).toggleTimer(widget.item.action);
+    final app = ref.read(appProvider.notifier);
+    await runStep(
+      context,
+      widget.item,
+      () => app.toggleTimer(widget.item.action),
+    );
   }
 
   Future<void> _step(double delta) async {
     HapticFeedback.selectionClick();
-    await ref
-        .read(appProvider.notifier)
-        .addAmount(widget.item.action, delta, date: widget.item.date);
+    final app = ref.read(appProvider.notifier);
+    final item = widget.item;
+    await runStep(
+      context,
+      item,
+      () => app.addAmount(item.action, delta, date: item.date),
+    );
   }
 
   Future<void> _add() async {
     final a = widget.item.action;
     final unit = _addsAmount(widget.item) ? widget.item.goal.unit : a.unit;
     final amount = await askAmount(context, title: 'Add amount', unit: unit);
-    if (amount == null) return;
-    await ref
-        .read(appProvider.notifier)
-        .addAmount(a, amount, date: widget.item.date);
+    if (amount == null || !mounted) return;
+    final app = ref.read(appProvider.notifier);
+    final item = widget.item;
+    await runStep(
+      context,
+      item,
+      () => app.addAmount(a, amount, date: item.date),
+    );
   }
 
   /// Time left, counting down while running; stops itself at the target.
@@ -361,7 +350,30 @@ class _ControlsState extends ConsumerState<_Controls> {
     final item = widget.item;
     final a = item.action;
     final started = ref.watch(appProvider.select((d) => d.timers[a.id]));
+    final big = widget.big;
+    final doneLabel = item.goal.kind == GoalKind.project
+        ? 'Complete task: ${a.title}'
+        : 'Done: ${a.title}';
 
+    Widget button(
+      String tooltip,
+      IconData icon,
+      String label,
+      VoidCallback f,
+    ) => Tooltip(
+      message: tooltip,
+      child: FilledButton.icon(
+        onPressed: f,
+        icon: Icon(icon),
+        label: Text(label),
+      ),
+    );
+
+    if (big &&
+        (_addsAmount(item) ||
+            (a.type == TrackingType.targetNumber && a.target > 20))) {
+      return button('Add amount: ${a.title}', Icons.add, 'Add amount', _add);
+    }
     if (_addsAmount(item)) {
       final target = item.goal.targetAmount ?? 0;
       final total = ref.watch(
@@ -382,6 +394,26 @@ class _ControlsState extends ConsumerState<_Controls> {
           (started == null
               ? 0
               : ref.read(clockProvider)().difference(started).inSeconds);
+      if (big) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            button(
+              started == null ? 'Start ${a.title}' : 'Stop ${a.title}',
+              started == null ? Icons.play_arrow_rounded : Icons.stop_rounded,
+              started == null ? 'Start timer · $clock' : 'Stop · $clock',
+              _timer,
+            ),
+            Tooltip(
+              message: doneLabel,
+              child: TextButton(
+                onPressed: _done,
+                child: const Text('I did it, no timer'),
+              ),
+            ),
+          ],
+        );
+      }
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -397,12 +429,9 @@ class _ControlsState extends ConsumerState<_Controls> {
         ],
       );
     }
-    final done = TickButton(
-      tooltip: item.goal.kind == GoalKind.project
-          ? 'Complete task: ${a.title}'
-          : 'Done: ${a.title}',
-      onPressed: _done,
-    );
+    final done = big
+        ? button(doneLabel, Icons.check_rounded, 'I did it', _done)
+        : TickButton(tooltip: doneLabel, onPressed: _done);
     if (a.type != TrackingType.targetNumber) return done;
     // Counting up by ones only makes sense for small numbers.
     if (a.target > 20) {
@@ -411,6 +440,23 @@ class _ControlsState extends ConsumerState<_Controls> {
         icon: Icons.add,
         onPressed: _add,
         progress: value / a.target,
+      );
+    }
+    if (big) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: CountStepper(
+              label: '${formatAmount(value)} / ${formatAmount(a.target)}',
+              name: a.title,
+              onLess: value > 0 ? () => _step(-1) : null,
+              onMore: () => _step(1),
+            ),
+          ),
+          const SizedBox(height: Gap.s),
+          done,
+        ],
       );
     }
     return Wrap(
@@ -427,77 +473,6 @@ class _ControlsState extends ConsumerState<_Controls> {
         ),
         done,
       ],
-    );
-  }
-}
-
-/// The step's picture, on a soft tinted tile.
-class _Badge extends StatelessWidget {
-  const _Badge(this.icon);
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            c.primary.withValues(alpha: 0.20),
-            c.primary.withValues(alpha: 0.07),
-          ],
-        ),
-      ),
-      child: Icon(icon, size: 22, color: c.primary),
-    );
-  }
-}
-
-/// One piece for each session this week: full, small step, or still open.
-class _WeekStrip extends StatelessWidget {
-  const _WeekStrip({
-    required this.planned,
-    required this.done,
-    required this.small,
-  });
-
-  final int planned;
-  final int done;
-  final int small;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    // The line above already says it in words.
-    return ExcludeSemantics(
-      child: Row(
-        children: [
-          for (var i = 0; i < planned; i++) ...[
-            if (i > 0) const SizedBox(width: 3),
-            Expanded(
-              child: Container(
-                height: 4,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(99),
-                  color: c.primary.withValues(
-                    alpha: i < done
-                        ? 1
-                        : i < done + small
-                        ? 0.55
-                        : 0.14,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
     );
   }
 }

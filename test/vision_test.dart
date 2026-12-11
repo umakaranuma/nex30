@@ -175,9 +175,9 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tap(find.text('Goals'));
-      await tap(find.text('Vision Board'));
-      expect(find.text('PICTURE YOUR 2027 MILESTONES'), findsOneWidget);
+      await tap(find.text('My plan'));
+      await tap(find.text('My vision board'));
+      expect(find.text('Vision Board'), findsOneWidget);
 
       // A cover and a reason for the running sprint.
       await tap(find.text('Pin Vision Idea'));

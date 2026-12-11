@@ -18,7 +18,7 @@ GoalPlan plan(String title, String step) => GoalPlan(
 );
 
 void main() {
-  testWidgets('a note added after ticking is kept under Progress', (
+  testWidgets('a note added after ticking is kept under My notes', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(360, 740);
@@ -49,17 +49,27 @@ void main() {
 
     await tester.tap(find.byTooltip('Done: Read one page'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add note'));
+    expect(find.text('Day one is done.'), findsOneWidget);
+    await tester.tap(find.text('Add a note'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Easier before breakfast');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
     // On the finished row straight away.
+    await tester.scrollUntilVisible(
+      find.text('Easier before breakfast'),
+      200,
+      scrollable: find.byType(Scrollable).hitTestable().first,
+    );
     expect(find.text('Easier before breakfast'), findsOneWidget);
 
-    container.read(routerProvider).go('/progress');
+    container.read(routerProvider).go('/journey');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Notes'));
+    await tester.ensureVisible(find.text('My notes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My notes'));
     await tester.pumpAndSettle();
     expect(find.text('Easier before breakfast'), findsOneWidget);
 

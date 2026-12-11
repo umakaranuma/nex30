@@ -59,6 +59,10 @@ class AppData {
     this.storePro = false,
     this.syncing = false,
     this.unsynced = 0,
+    this.focusId,
+    this.eveningTime,
+    this.praise = true,
+    this.feelings = const {},
   });
 
   final DateTime today;
@@ -99,6 +103,24 @@ class AppData {
 
   /// Changes the server refused.
   final int unsynced;
+
+  /// The resolution they chose to look at.
+  final String? focusId;
+
+  /// "HH:mm" of the evening "did you do it?" notification, or null when off.
+  final String? eveningTime;
+
+  /// Whether a good day is mentioned in the next morning's notification.
+  final bool praise;
+
+  /// How a step felt ("easy", "okay" or "hard"), keyed like [logs]. Stays on
+  /// this phone.
+  final Map<String, String> feelings;
+
+  /// The one resolution Today, Journey and My plan are about.
+  Goal? get focus =>
+      activeGoals.where((g) => g.id == focusId).firstOrNull ??
+      activeGoals.firstOrNull;
 
   bool get isGuest => email == null;
   bool get isPro => storePro || (profile?.hasActivePro ?? false);
@@ -208,6 +230,11 @@ class AppData {
     bool? storePro,
     bool? syncing,
     int? unsynced,
+    String? focusId,
+    String? eveningTime,
+    bool clearEvening = false,
+    bool? praise,
+    Map<String, String>? feelings,
   }) => AppData(
     today: today ?? this.today,
     ownerId: ownerId ?? this.ownerId,
@@ -227,6 +254,10 @@ class AppData {
     storePro: storePro ?? this.storePro,
     syncing: syncing ?? this.syncing,
     unsynced: unsynced ?? this.unsynced,
+    focusId: focusId ?? this.focusId,
+    eveningTime: clearEvening ? null : eveningTime ?? this.eveningTime,
+    praise: praise ?? this.praise,
+    feelings: feelings ?? this.feelings,
   );
 }
 
@@ -338,6 +369,13 @@ class AppController extends Notifier<AppData> {
         for (final e in timers.entries) e.key: DateTime.parse('${e.value}'),
       },
       unsynced: _outbox.rejected.length,
+      focusId: settings['focus'] as String?,
+      eveningTime: settings['evening'] as String?,
+      praise: settings['praise'] as bool? ?? true,
+      feelings: {
+        for (final e in (data?['feelings'] as Map? ?? const {}).entries)
+          '${e.key}': '${e.value}',
+      },
     );
   }
 
@@ -356,6 +394,7 @@ class AppController extends Notifier<AppData> {
     'about': state.about.toJson(),
     'measurements': [for (final m in state.measurements.values) m.toJson()],
     'blockers': state.blockers,
+    'feelings': state.feelings,
   });
 
   /// Someone who never signed in has nothing to queue: sign-in uploads it all.
@@ -691,6 +730,8 @@ class AppController extends Notifier<AppData> {
               state.planner,
               weeklyPlanning: state.about.wantsWeeklyPlan,
               overviewTime: state.overviewTime,
+              eveningTime: state.eveningTime,
+              praise: _praiseLine(),
               now: _now,
             ),
           );
@@ -700,6 +741,48 @@ class AppController extends Notifier<AppData> {
   }
 
   void _syncSoon() => unawaited(sync());
+
+  /// What tomorrow morning can honestly say about today, or null.
+  String? _praiseLine() {
+    final goal = state.focus;
+    if (!state.praise || goal == null) return null;
+    final shown = state.planner
+        .itemsOn(state.today)
+        .any((i) => i.goal.id == goal.id && i.completed);
+    if (!shown) return null;
+    final streak = state.consistencyOf(goal).streak;
+    return state.showStreaks && streak > 1
+        ? 'Brilliant. $streak days in a row.'
+        : 'Well done yesterday.';
+  }
+
+  /// Chooses the resolution the screens are about.
+  Future<void> setFocus(String goalId) async {
+    state = state.copyWith(focusId: goalId);
+    await _setting('focus', goalId);
+    await _reschedule();
+  }
+
+  Future<void> setFeeling(GoalAction a, DateTime date, String feeling) async {
+    state = state.copyWith(
+      feelings: {...state.feelings, ActionLog.keyFor(a.id, date): feeling},
+    );
+    await _persist();
+  }
+
+  Future<void> setEveningTime(String? time) async {
+    state = time == null
+        ? state.copyWith(clearEvening: true)
+        : state.copyWith(eveningTime: time);
+    await _setting('evening', time);
+    await _reschedule();
+  }
+
+  Future<void> setPraise(bool praise) async {
+    state = state.copyWith(praise: praise);
+    await _setting('praise', praise);
+    await _reschedule();
+  }
 
   // ------------------------------------------------------------------ goals
 
@@ -807,7 +890,8 @@ class AppController extends Notifier<AppData> {
   /// Takes the card off the board. The resolution stays.
   Future<void> removeVision(Goal goal) async {
     final current = state.goal(goal.id) ?? goal;
-    await updateGoal(current.copyWith(visionImage: '', visionWhy: ''));
+    // The reason stays: it is also shown on Today and in praise.
+    await updateGoal(current.copyWith(visionImage: ''));
     await _photos.delete(current.visionImage);
   }
 

@@ -15,12 +15,15 @@ class Reminder {
   final String body;
 }
 
-/// One daily overview (optional) plus reminders the user set on single actions,
-/// only for days that still have something to do.
+/// A morning overview and an evening check-in (both optional), plus reminders
+/// set on single steps, only for days that still have something to do.
+/// [praise] is said tomorrow morning, after a good day today.
 List<Reminder> buildReminders(
   Planner planner, {
   required String? overviewTime,
   required DateTime now,
+  String? eveningTime,
+  String? praise,
   bool weeklyPlanning = false,
   int days = 14,
   int limit = 60,
@@ -43,17 +46,37 @@ List<Reminder> buildReminders(
       for (final item in planner.itemsOn(day))
         if (!item.completed && !item.skipped) item,
     ];
+    // Praise is for the morning after, whatever else that day holds.
+    if (i == 1 && praise != null && overviewTime == null) {
+      out.add(Reminder(at(day, '08:00'), praise, 'Keep it going today.'));
+    }
     if (open.isEmpty) continue;
+    final one = open.length == 1 && !_private(open.single)
+        ? open.single.action.title
+        : null;
     if (overviewTime != null) {
       out.add(
         Reminder(
           at(day, overviewTime),
-          'Your plan for today',
-          open.length == 1 && !_private(open.single)
-              ? '${open.single.action.title} is on your list.'
+          i == 1 && praise != null ? praise : 'Your plan for today',
+          one != null
+              ? '$one is on your list.'
               : open.length == 1
               ? 'You have one small step today.'
               : 'You have ${open.length} small steps today.',
+        ),
+      );
+    }
+    if (eveningTime != null) {
+      out.add(
+        Reminder(
+          at(day, eveningTime),
+          'Did you do it today?',
+          one != null
+              ? '$one is still open. A tick takes a second.'
+              : open.length == 1
+              ? 'One small step is still open.'
+              : '${open.length} small steps are still open.',
         ),
       );
     }
@@ -67,7 +90,14 @@ List<Reminder> buildReminders(
                   'Your check-in',
                   'Open Nex30 when you are ready.',
                 )
-              : Reminder(at(day, time), item.action.title, item.goal.title),
+              : Reminder(
+                  at(day, time),
+                  item.action.title,
+                  // Their own reason is the best nudge there is.
+                  (item.goal.visionWhy ?? '').isEmpty
+                      ? item.goal.title
+                      : 'For: ${item.goal.visionWhy}',
+                ),
         );
       }
     }

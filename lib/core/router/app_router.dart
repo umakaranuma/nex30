@@ -6,18 +6,19 @@ import '../../features/auth/otp_screen.dart';
 import '../../features/auth/password_screen.dart';
 import '../../features/auth/register_screen.dart';
 import '../../features/goals/goal_detail_screen.dart';
-import '../../features/goals/goals_screen.dart';
+import '../../features/goals/my_plan_screen.dart';
 import '../../features/home/home_shell.dart';
+import '../../features/journey/journey_screen.dart';
 import '../../features/onboarding/add_screen.dart';
 import '../../features/onboarding/plan_screen.dart';
 import '../../features/onboarding/setup_screen.dart';
 import '../../features/onboarding/welcome_screen.dart';
 import '../../features/paywall/paywall_screen.dart';
 import '../../features/profile/profile_screen.dart';
-import '../../features/progress/progress_screen.dart';
+import '../../features/progress/notes_screen.dart';
 import '../../features/review/review_screen.dart';
 import '../../features/today/today_screen.dart';
-import '../../features/week/week_screen.dart';
+import '../../features/vision/vision_screen.dart';
 import '../../state/app_controller.dart';
 
 /// No sign-in wall: a first launch starts by getting to know the person.
@@ -56,6 +57,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             SetupScreen(request: state.extra! as SetupRequest),
       ),
       GoRoute(path: '/review', builder: (_, _) => const ReviewScreen()),
+      GoRoute(path: '/notes', builder: (_, _) => const NotesScreen()),
+      GoRoute(path: '/vision', builder: (_, _) => const VisionScreen()),
       GoRoute(
         path: '/login',
         builder: (_, state) => LoginScreen(
@@ -106,9 +109,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         branches: [
           for (final (path, screen) in const [
             ('/today', TodayScreen()),
-            ('/resolutions', GoalsScreen()),
-            ('/week', WeekScreen()),
-            ('/progress', ProgressScreen()),
+            ('/journey', JourneyScreen()),
+            ('/mine', MyPlanScreen()),
           ])
             StatefulShellBranch(
               routes: [GoRoute(path: path, builder: (_, _) => screen)],

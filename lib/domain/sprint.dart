@@ -235,6 +235,14 @@ class Consistency {
     );
   }
 
+  /// Days with something done, since the first of these started.
+  int get kept {
+    final first = anchor;
+    return marks(first, daysBetween(first, today) + 1)
+        .where((m) => m == DayMark.completed || m == DayMark.recovered)
+        .length;
+  }
+
   /// Days in a row with something done. Rest days neither add nor break it.
   int get streak {
     final first = anchor;

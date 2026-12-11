@@ -112,7 +112,7 @@ class _MagicBreakdownState extends ConsumerState<MagicBreakdown> {
           : 'Added. $later saved for later: the free plan runs '
                 '${AppConfig.freeActiveGoals} at a time.',
     );
-    context.go('/resolutions');
+    context.go('/mine');
   }
 
   @override

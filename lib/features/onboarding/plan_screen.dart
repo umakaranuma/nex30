@@ -130,6 +130,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           plans[e]!,
           replaceId: e.request.goalId,
         );
+        if (goal != null && !widget.requests.first.fromOnboarding) {
+          await app.setFocus(goal.id);
+        }
         if (goal == null) {
           if (!mounted) return;
           setState(() => _busy = false);

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex30/app.dart';
 import 'package:nex30/core/database/local_store.dart';
 import 'package:nex30/core/widgets/ui.dart';
-import 'package:nex30/features/today/goal_strip.dart';
+import 'package:nex30/features/today/action_card.dart';
 import 'package:nex30/state/app_controller.dart';
 
 import 'support.dart';
@@ -158,34 +158,38 @@ void main() {
       await tap(find.text('Use this plan'));
       await tap(find.text('Start my 30 days'));
 
-      // Straight to the day, with progress and the time budget.
-      expect(find.text('MONDAY, 4 JANUARY'), findsOneWidget);
-      expect(find.text('Good morning'), findsOneWidget);
-      final sprintButtons = find.descendant(
-        of: find.byType(GoalStrip),
-        matching: find.byType(InkWell),
-      );
-      expect(sprintButtons, findsAtLeastNWidgets(3));
-      expect(
-        tester.getRect(sprintButtons.at(1)).left -
-            tester.getRect(sprintButtons.at(0)).right,
-        greaterThanOrEqualTo(12),
-      );
-      expect(find.text('minutes today'), findsOneWidget);
-      expect(find.textContaining('/20'), findsOneWidget);
+      // Straight to the day: one resolution and one step to do now.
+      expect(find.textContaining('Good morning'), findsOneWidget);
+      expect(find.textContaining('Day 1 of 30'), findsOneWidget);
+      expect(find.byTooltip('Switch resolution'), findsOneWidget);
+      expect(find.byType(NextStepCard), findsOneWidget);
 
-      // Busy day: the smaller step is recorded as exactly that.
+      /// Leaves the praise screen that follows a finished step.
+      Future<void> carryOn() => tap(find.text('Continue'));
+
+      // Busy day: the smaller step is recorded and praised as exactly that.
       await tap(find.byTooltip('More for Phone-free meal'));
       expect(find.byType(BottomSheet), findsOneWidget);
       await tap(find.text('Make it smaller'));
       await tap(find.text('I did the small step'));
-      await toTop();
-      expect(find.textContaining('1 small step'), findsWidgets);
+      expect(find.text('A small step still counts.'), findsOneWidget);
+      await carryOn();
+
+      // A tick is praised, and asks how it went.
       await tap(find.byTooltip(RegExp('^Done: ')));
+      expect(find.text('How did it feel?'), findsOneWidget);
+      await tap(find.text('Hard'));
+      await tester.pump();
+      expect(find.text('Make it easier next time'), findsOneWidget);
+      await carryOn();
+
+      // Their own reason stays at the top of the day.
       await toTop();
-      await tap(find.byTooltip('More for Study English'));
-      await tap(find.text('Move'));
-      await tap(find.text('Tomorrow'));
+      await tap(find.text('Add why this matters to you'));
+      await enter(find.byType(TextField), 'To feel rested');
+      await tap(find.text('Save'));
+      await toTop();
+      expect(find.text('To feel rested'), findsOneWidget);
 
       // A result is logged from its limit card.
       await tap(find.byTooltip('Log screen time'));
@@ -194,8 +198,20 @@ void main() {
       await tap(find.text('Add'));
       await clearMessages();
 
+      /// Chooses which resolution the tabs are about.
+      Future<void> focusOn(String title) async {
+        await tap(find.byTooltip('Switch resolution'));
+        await tap(find.widgetWithText(ListTile, title));
+      }
+
+      await focusOn('Improve my English');
+      await tap(find.byTooltip('More for Study English'));
+      await tap(find.text('Move'));
+      await tap(find.text('Tomorrow'));
+      await clearMessages();
+
       // The one saved for later gets its plan when they are ready.
-      await tap(find.text('Goals'));
+      await tap(find.text('My plan'));
       await tap(find.text('Manage my money'));
       await tap(find.text('Make my plan'));
       await tap(find.text('Fine-tune'));
@@ -206,14 +222,10 @@ void main() {
       await tap(find.text('Use this plan'));
       await tap(find.text('Start my 30 days'));
 
-      await tap(find.text('Week'));
-      expect(find.textContaining('this week.'), findsOneWidget);
-      expect(find.text('Time planned for this day'), findsOneWidget);
-      await tap(find.text('No time'));
-
       // A fourth resolution meets the free limit.
-      await tap(find.text('Goals'));
-      await tap(find.text('Add'));
+      await tap(find.text('My plan'));
+      await toTop();
+      await tap(find.text('Add a resolution'));
       await tap(find.text('Take care of my appearance'));
       // A guest can log in or create an account from the plans screen.
       expect(find.text('NEX30 PRO'), findsOneWidget);
@@ -222,9 +234,20 @@ void main() {
       await tap(find.byType(CloseButton));
       await tap(find.byType(BackButton));
 
-      // One resolution: outcome, steps, schedule, progress, adjust.
+      // Everything is theirs to change: words and reminders.
       await toTop();
-      await tap(find.text('Improve my English'));
+      await focusOn('Improve my English');
+      await tap(find.text('My words'));
+      await enter(find.byType(TextField), 'Speak English with ease');
+      await tap(find.text('Save'));
+      await toTop();
+      expect(find.text('Speak English with ease'), findsWidgets);
+      await tap(find.text('Morning plan'));
+      await tap(find.text('Use this time'));
+      expect(find.text('Every day at 08:00'), findsOneWidget);
+
+      // One resolution in detail: outcome, steps, schedule, adjust.
+      await tap(find.text('Finish, delete and history'));
       expect(find.text('My outcome'), findsOneWidget);
       await tap(find.text('Make this easier'));
       await tap(find.widgetWithText(ListTile, 'Study English'));
@@ -234,25 +257,14 @@ void main() {
       await clearMessages();
       await tap(find.byType(BackButton));
 
-      // The heatmap, the coach and what got in the way.
-      await tap(find.text('Progress'));
-      await tester.scrollUntilVisible(
-        find.text('30-Day Consistency'),
-        200,
-        scrollable: find.byType(Scrollable).hitTestable().first,
-      );
-      expect(find.text('30-Day Consistency'), findsOneWidget);
-      await tap(find.text('Week').first);
-      await tap(find.textContaining('Year 2027'));
-      await tap(find.text('30 Days'));
-      await tap(find.text('Time (1)'));
-      await tap(find.text('Share 30-Day Scorecard'));
-      expect(find.text('Share image'), findsOneWidget);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
+      // How it is going, one thing to improve, and the notes.
+      await tap(find.text('Journey'));
+      expect(find.text('Ask the AI coach'), findsOneWidget);
+      await tap(find.text('My notes'));
+      expect(find.text('No notes yet'), findsOneWidget);
+      await tap(find.byType(BackButton));
 
       // The weekly conversation shows changes before making them.
-      await toTop();
       await tap(find.text('Review my week'));
       await tap(find.text('Continue'));
       await tap(find.text('Difficult'));
@@ -260,8 +272,6 @@ void main() {
       expect(find.text('Current plan'), findsWidgets);
       await tap(find.text('Accept changes'));
       await clearMessages();
-      await tap(find.text('View details'));
-      await scroll();
 
       // Two weeks later: a welcome back, not a penalty.
       clock.now = DateTime(2027, 1, 20, 9);
