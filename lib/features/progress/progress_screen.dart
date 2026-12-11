@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,14 +9,17 @@ import '../../core/config/env.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/dates.dart';
 import '../../core/widgets/labels.dart';
+import '../../core/widgets/trend_chart.dart';
 import '../../core/widgets/ui.dart';
+import '../../domain/coach.dart';
 import '../../domain/schedule.dart';
 import '../../domain/sprint.dart';
 import '../../models/models.dart';
 import '../../state/app_controller.dart';
+import 'coach_card.dart';
 import 'heatmap.dart';
+import 'notes_view.dart';
 import 'resolution_progress.dart';
-import 'route_coach.dart';
 import 'scorecard.dart';
 
 enum _Range { week, sprint, year }
@@ -29,6 +34,7 @@ class ProgressScreen extends ConsumerStatefulWidget {
 
 class _ProgressScreenState extends ConsumerState<ProgressScreen> {
   _Range _range = _Range.sprint;
+  bool _notes = false;
 
   @override
   Widget build(BuildContext context) {
@@ -38,8 +44,36 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
         child: Column(
           children: [
             const PageHeader(overline: 'Your journey', title: 'Progress'),
+            PageWidth(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Gap.m),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: false,
+                        icon: Icon(Icons.insights_outlined),
+                        label: Text('Overview'),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        icon: Icon(Icons.sticky_note_2_outlined),
+                        label: Text('Notes'),
+                      ),
+                    ],
+                    selected: {_notes},
+                    onSelectionChanged: (v) =>
+                        setState(() => _notes = v.single),
+                  ),
+                ),
+              ),
+            ),
             Expanded(
-              child: data.activeGoals.isEmpty
+              child: _notes
+                  ? const PageWidth(child: NotesView())
+                  : data.activeGoals.isEmpty
                   ? const EmptyState(
                       icon: Icons.insights_outlined,
                       title: 'Nothing to review yet',
@@ -50,7 +84,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(
                           Gap.m,
-                          Gap.s,
+                          Gap.card,
                           Gap.m,
                           Gap.xl,
                         ),
@@ -69,65 +103,118 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     final sprint = consistency.sprint;
     final stats = consistency.stats(sprint.start, sprintLength);
     final blocked = hurdles(data.logs.values, data.blockers, data.today);
-    final coach = RouteCoach(data: data, stats: stats);
-    // Asked for AI progress reviews: the coach leads.
-    final coachFirst = data.about.wantsReviews;
-    const space = SizedBox(height: Gap.m);
+    final c = context.colors;
+    const space = SizedBox(height: Gap.card);
+    var planned = 0, did = 0;
+    for (final g in data.activeGoals) {
+      final check = checkGoal(data.planner, g);
+      planned += check.planned;
+      did += math.min(check.did, check.planned);
+    }
 
     return [
-      SegmentedButton<_Range>(
-        showSelectedIcon: false,
-        segments: [
-          const ButtonSegment(value: _Range.week, label: Text('Week')),
-          const ButtonSegment(value: _Range.sprint, label: Text('30 Days')),
-          ButtonSegment(
-            value: _Range.year,
-            label: Text('Year ${data.today.year}'),
-          ),
-        ],
-        selected: {_range},
-        onSelectionChanged: (s) => setState(() => _range = s.single),
+      AppCard(
+        padding: const EdgeInsets.all(Gap.m),
+        child: StatRow([
+          Stat('${stats.met}', 'days shown up', icon: Icons.event_available),
+          // The same count the coach judges by.
+          Stat('$did/$planned', 'sessions, 2 weeks', icon: Icons.checklist),
+          Stat('${stats.bounceBacks}', 'bounce-backs', icon: Icons.replay),
+        ]),
       ),
       space,
-      if (coachFirst) ...[coach, space],
+      const CoachCard(),
+      space,
       AppCard(
         padding: const EdgeInsets.all(Gap.m),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: switch (_range) {
-            _Range.week => _week(data, consistency),
-            _Range.sprint => _sprint(data, sprint, stats),
-            _Range.year => _year(data, consistency),
-          },
-        ),
-      ),
-      space,
-      if (!coachFirst) ...[coach, space],
-      AppCard(
-        padding: const EdgeInsets.all(Gap.m),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('What got in the way', style: context.texts.titleSmall),
-            const SizedBox(height: Gap.s),
-            Wrap(
-              spacing: Gap.s,
-              runSpacing: Gap.xs,
-              children: [
-                for (final e in blocked.entries)
-                  Pill(
-                    '${e.key} (${e.value})',
-                    color: e.value > 0
-                        ? context.colors.warning
-                        : context.colors.textMuted,
-                  ),
+            SegmentedButton<_Range>(
+              showSelectedIcon: false,
+              segments: [
+                const ButtonSegment(value: _Range.week, label: Text('Week')),
+                const ButtonSegment(
+                  value: _Range.sprint,
+                  label: Text('30 Days'),
+                ),
+                ButtonSegment(
+                  value: _Range.year,
+                  label: Text('Year ${data.today.year}'),
+                ),
               ],
+              selected: {_range},
+              onSelectionChanged: (s) => setState(() => _range = s.single),
             ),
+            const SizedBox(height: Gap.m),
+            ...switch (_range) {
+              _Range.week => _week(data, consistency),
+              _Range.sprint => _sprint(data, sprint, stats),
+              _Range.year => _year(data, consistency),
+            },
+            if (_range == _Range.sprint && stats.trend.length > 1) ...[
+              const SizedBox(height: Gap.m),
+              TrendChart(
+                stats.trend,
+                height: 96,
+                label: 'Pace over this sprint',
+              ),
+            ],
           ],
         ),
       ),
-      space,
-      FilledButton.icon(
+      SectionTitle('Your results', count: data.activeGoals.length),
+      for (final g in data.activeGoals)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Gap.s),
+          child: AppCard(
+            padding: EdgeInsets.zero,
+            child: ExpansionTile(
+              shape: const Border(),
+              collapsedShape: const Border(),
+              tilePadding: const EdgeInsets.symmetric(horizontal: Gap.card),
+              childrenPadding: const EdgeInsets.fromLTRB(
+                Gap.m,
+                0,
+                Gap.m,
+                Gap.card,
+              ),
+              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+              leading: ExcludeSemantics(
+                child: IconTile(
+                  goalIcon(g),
+                  color: goalTint(context, g),
+                  size: 36,
+                ),
+              ),
+              title: Text(g.title, style: context.texts.titleSmall),
+              children: [
+                ResolutionProgress(goal: g),
+                TextButton.icon(
+                  onPressed: () => context.push('/goal/${g.id}'),
+                  icon: const Icon(Icons.open_in_new, size: 18),
+                  label: const Text('Open resolution'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      if (blocked.values.any((n) => n > 0)) ...[
+        const SectionTitle('What got in the way'),
+        Wrap(
+          spacing: Gap.s,
+          runSpacing: Gap.xs,
+          children: [
+            for (final e in blocked.entries)
+              Pill(
+                '${e.key} (${e.value})',
+                color: e.value > 0 ? c.primary : c.textMuted,
+              ),
+          ],
+        ),
+      ],
+      const SizedBox(height: Gap.m),
+      OutlinedButton.icon(
         onPressed: () => showScorecard(
           context,
           sprint: sprint,
@@ -137,38 +224,6 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
         icon: const Icon(Icons.ios_share),
         label: const Text('Share 30-Day Scorecard'),
       ),
-      SectionTitle('Your results', count: data.activeGoals.length),
-      for (final g in data.activeGoals)
-        Padding(
-          padding: const EdgeInsets.only(bottom: Gap.card),
-          child: AppCard(
-            padding: const EdgeInsets.all(Gap.m),
-            onTap: () => context.push('/goal/${g.id}'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    ExcludeSemantics(
-                      child: IconTile(
-                        goalIcon(g),
-                        color: goalTint(context, g),
-                        size: 36,
-                      ),
-                    ),
-                    const SizedBox(width: Gap.card),
-                    Expanded(
-                      child: Text(g.title, style: context.texts.titleMedium),
-                    ),
-                    Icon(Icons.chevron_right, color: context.colors.textMuted),
-                  ],
-                ),
-                const Divider(height: Gap.l),
-                ResolutionProgress(goal: g),
-              ],
-            ),
-          ),
-        ),
       _Details(data: data),
     ];
   }

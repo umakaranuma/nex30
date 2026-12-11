@@ -374,18 +374,21 @@ class _TextSheetState extends State<_TextSheet> {
 }
 
 /// A sheet that scrolls and stays above the keyboard.
-Future<T?> showAppSheet<T>(BuildContext context, WidgetBuilder builder) =>
-    showModalBottomSheet<T>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (sheet) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          Gap.m,
-          0,
-          Gap.m,
-          MediaQuery.viewInsetsOf(sheet).bottom + Gap.m,
-        ),
-        child: SingleChildScrollView(child: builder(sheet)),
+Future<T?> showAppSheet<T>(BuildContext context, WidgetBuilder builder) {
+  // A message left on screen would sit over the sheet's buttons.
+  ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (sheet) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        Gap.m,
+        0,
+        Gap.m,
+        MediaQuery.viewInsetsOf(sheet).bottom + Gap.m,
       ),
-    );
+      child: SingleChildScrollView(child: builder(sheet)),
+    ),
+  );
+}

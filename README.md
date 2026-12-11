@@ -69,7 +69,7 @@ lib/
   state/       AppController (single source of app state, Riverpod)
 supabase/
   migrations/  tables, row-level security, server-side limits
-  functions/   ai-plan, ai-adjust, rc-webhook-sync, delete-account
+  functions/   ai-plan, ai-adjust, ai-coach, rc-webhook-sync, delete-account
 test/          rules, sync, and a walk through every screen
 ```
 
@@ -91,36 +91,55 @@ flutter run
 `env.json` is packaged inside the app, so never put a secret in it. A test
 checks this.
 
-### 2. Supabase
+### 2. Gemini API key
 
-Install the Supabase CLI, then:
+1. Open <https://aistudio.google.com/apikey> and sign in with a Google account.
+2. Accept the terms, then **Create API key** (pick or create a Google Cloud
+   project).
+3. Copy the key. It goes into Supabase only: not into `env.json`, git or a chat.
+
+On the free tier Google may use what is sent to improve its products, and
+people may review it. The app sends goals, step names and notes, so turn on
+billing for that Cloud project before real users arrive, and read the current
+[Gemini API terms](https://ai.google.dev/gemini/terms).
+
+### 3. Supabase
+
+The CLI runs through `npx` (Node 20 or later), from the project folder:
 
 ```powershell
-supabase login
+npx supabase login
 ```
 
 ```powershell
-supabase link --project-ref YOUR_PROJECT_REF
+npx supabase link --project-ref YOUR_PROJECT_REF
 ```
 
 ```powershell
-supabase db push
+npx supabase db push
 ```
 
 ```powershell
-supabase functions deploy
+npx supabase functions deploy --use-api
 ```
 
-Set the server secrets. Type them in your own terminal; never commit them.
+Set the server secrets. The dashboard (**Edge Functions → Secrets**) keeps them
+out of your terminal history; the command line works too:
 
 ```powershell
-supabase secrets set GEMINI_API_KEY=your_key REVENUECAT_WEBHOOK_AUTH=a_long_random_string
+npx supabase secrets set GEMINI_API_KEY=your_key
 ```
 
-The AI uses the `gemini-flash-latest` alias. To pin a version, also set
+```powershell
+npx supabase secrets set REVENUECAT_WEBHOOK_AUTH=a_long_random_string
+```
+
+`npx supabase secrets list` shows which are set, never their values. To replace
+a leaked key, delete it in AI Studio, create a new one and set it again. The AI
+uses the `gemini-flash-latest` alias; to pin a version, also set
 `GEMINI_MODEL`.
 
-### 3. Check the AI before relying on it
+### 4. Check the AI before relying on it
 
 The AI functions have not been run against Gemini. With a signed-in test
 account, check each of these and read the answers:
@@ -128,15 +147,18 @@ account, check each of these and read the answers:
 1. "Suggest steps" on a plan, for a clear and a vague resolution (one question
    should come back and cost nothing).
 2. "Make this easier", and "Review my progress" in the weekly review.
-3. A wrong `GEMINI_API_KEY`: the app should show an error and the allowance
+3. "Ask AI coach" under Progress: the advice should match the records.
+4. A wrong `GEMINI_API_KEY`: the app should show an error and the allowance
    should be unchanged.
-4. The fourth free request: the paywall should open.
-5. A resolution about alcohol: no suggestion, and the allowance unchanged.
+5. The third free request: the paywall should open.
+6. A resolution about alcohol: no suggestion, and the allowance unchanged.
+
+Errors are in the dashboard under **Edge Functions → (function) → Logs**.
 
 Also set a budget alert and a request quota on the Gemini key in Google Cloud.
 The database has its own server-wide monthly cap (`app_limits`).
 
-### 4. Brevo OTP email
+### 5. Brevo OTP email
 
 In the Supabase dashboard:
 
@@ -150,7 +172,7 @@ In the Supabase dashboard:
 3. **Authentication → Providers → Email**: OTP length **6**.
 4. **Authentication → Rate limits**: raise the email limit before launch.
 
-### 5. Google Play and RevenueCat
+### 6. Google Play and RevenueCat
 
 1. Play Console: one subscription `pro_membership` with base plans
    `monthly-pro` ($4.99), `annual-pro` ($29.99, add a 7-day free trial offer)
@@ -161,7 +183,7 @@ In the Supabase dashboard:
    URL `https://YOUR_PROJECT_REF.supabase.co/functions/v1/rc-webhook-sync`,
    Authorization header = the `REVENUECAT_WEBHOOK_AUTH` value.
 
-### 6. Release build
+### 7. Release build
 
 Create an upload keystore, then `android/key.properties` (gitignored):
 
@@ -180,7 +202,7 @@ flutter build appbundle --release
 
 - The application id is `com.fynux.nex30`. It is permanent after first upload.
 - Publish a privacy policy and set `PRIVACY_URL` / `TERMS_URL`.
-- Data safety form: email and user content are collected; goal text is sent to
+- Data safety form: email and user content are collected; goal text and notes are sent to
   Google's Gemini API. Account deletion is in Profile, and Play also asks for a
   web link where users can request it.
 - New personal developer accounts must run a closed test (12 testers, 14 days)

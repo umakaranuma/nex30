@@ -4,7 +4,6 @@ import '../core/utils/dates.dart';
 import '../core/widgets/labels.dart';
 import '../models/models.dart';
 import 'schedule.dart';
-import 'sprint.dart';
 
 /// The facts behind "Review and adjust". Whether the steps were done, whether
 /// the result moved, and whether the plan fits are three separate questions;
@@ -150,54 +149,6 @@ String? planPattern(Planner p, Goal g) {
   if (s == null) return null;
   return 'Last week you did ${s.did} of ${s.planned} "${s.action.title}". '
       'Would ${plural(s.perWeek, 'session')} a week fit better?';
-}
-
-/// A line or two on where things stand and one thing to try. Built from the
-/// records, so it never claims more than they show.
-List<String> routeVerdict(
-  Planner p,
-  Map<String, Measurement> measurements,
-  Map<String, int> blocked,
-) {
-  final paced = <(Goal, int)>[];
-  for (final g in p.goals) {
-    if (!g.isActive) continue;
-    final c = Consistency(p, measurements: measurements, only: g);
-    final pace = c.stats(c.sprint.start, sprintLength).pace;
-    if (pace != null) paced.add((g, pace));
-  }
-  if (paced.isEmpty) {
-    return const [
-      'Your route starts with the first day you log. One small step today is '
-          'enough.',
-    ];
-  }
-  paced.sort((a, b) => b.$2.compareTo(a.$2));
-  final best = paced.first, worst = paced.last;
-
-  final top = blocked.entries.where((e) => e.value > 0).toList()
-    ..sort((a, b) => b.value.compareTo(a.value));
-  final tip =
-      planPattern(p, worst.$1) ??
-      switch (top.firstOrNull?.key) {
-        'Time' => 'On busy days, try the smaller version.',
-        'Energy' => 'A two-minute version still counts.',
-        'Forgot' => 'A reminder at the same time each day can help.',
-        'Travel' => 'Choose a version you can do anywhere.',
-        _ =>
-          worst.$2 >= 80
-              ? 'Keep the plan as it is.'
-              : 'Try fewer days or a shorter session.',
-      };
-
-  if (best.$2 == worst.$2) {
-    return ['You have met ${best.$2}% of your due days.', tip];
-  }
-  return [
-    'Strongest: "${best.$1.title}", ${best.$2}% of due days.',
-    'Needs care: "${worst.$1.title}", ${worst.$2}%.',
-    tip,
-  ];
 }
 
 /// One action and the change proposed for it, if any.

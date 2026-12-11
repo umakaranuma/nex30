@@ -56,6 +56,7 @@ class ActionFacts {
     this.minutes,
     this.done = 0,
     this.small = 0,
+    this.skipped = 0,
   });
 
   final String goal;
@@ -64,6 +65,7 @@ class ActionFacts {
   final int? minutes;
   final int done;
   final int small;
+  final int skipped;
 
   Map<String, dynamic> toJson() => {
     'goal': goal,
@@ -72,6 +74,7 @@ class ActionFacts {
     'minutes': minutes,
     'done': done,
     'small_steps': small,
+    'skipped': skipped,
   };
 }
 
@@ -96,6 +99,117 @@ class Advice {
 
   bool get hasChange =>
       perWeek != null || minutes != null || smallTitle != null;
+}
+
+/// What the coach is told about one resolution.
+class CoachFacts {
+  const CoachFacts({
+    required this.goalId,
+    required this.goal,
+    required this.status,
+    required this.actions,
+    required this.actionIds,
+    this.percent,
+    this.notes = const [],
+  });
+
+  final String goalId;
+  final String goal;
+
+  /// Worked out by the app; the coach explains it, never changes it.
+  final String status;
+  final int? percent;
+  final List<ActionFacts> actions;
+
+  /// In the same order as [actions].
+  final List<String> actionIds;
+
+  /// The person's own recent notes.
+  final List<String> notes;
+
+  Map<String, dynamic> toJson() => {
+    'goal': goal,
+    'status': status,
+    'percent': percent,
+    'actions': [for (final a in actions) a.toJson()],
+    'notes': notes,
+  };
+}
+
+/// The coach's reading of one resolution, with at most one change.
+class CoachItem {
+  const CoachItem({
+    required this.goalId,
+    required this.message,
+    this.tip = '',
+    this.actionId,
+    this.perWeek,
+    this.minutes,
+    this.smallTitle,
+  });
+
+  final String goalId;
+  final String message;
+  final String tip;
+  final String? actionId;
+  final int? perWeek;
+  final int? minutes;
+  final String? smallTitle;
+
+  bool get hasChange =>
+      actionId != null &&
+      (perWeek != null || minutes != null || smallTitle != null);
+
+  CoachItem withoutChange() =>
+      CoachItem(goalId: goalId, message: message, tip: tip);
+
+  Map<String, dynamic> toJson() => {
+    'goal_id': goalId,
+    'message': message,
+    'tip': tip,
+    'action_id': actionId,
+    'per_week': perWeek,
+    'minutes': minutes,
+    'small_title': smallTitle,
+  };
+
+  static CoachItem fromJson(Map<dynamic, dynamic> j) => CoachItem(
+    goalId: j['goal_id'] as String,
+    message: j['message'] as String,
+    tip: j['tip'] as String? ?? '',
+    actionId: j['action_id'] as String?,
+    perWeek: (j['per_week'] as num?)?.round(),
+    minutes: (j['minutes'] as num?)?.round(),
+    smallTitle: j['small_title'] as String?,
+  );
+}
+
+class CoachReport {
+  const CoachReport({
+    required this.date,
+    required this.summary,
+    required this.items,
+  });
+
+  /// The day it was asked for, as `yyyy-MM-dd`.
+  final String date;
+  final String summary;
+  final List<CoachItem> items;
+
+  CoachItem? of(String goalId) =>
+      items.where((i) => i.goalId == goalId).firstOrNull;
+
+  Map<String, dynamic> toJson() => {
+    'date': date,
+    'summary': summary,
+    'items': [for (final i in items) i.toJson()],
+  };
+
+  static CoachReport fromJson(Map<dynamic, dynamic> j) => CoachReport(
+    date: j['date'] as String,
+    summary: j['summary'] as String,
+    items: [for (final i in j['items'] as List) CoachItem.fromJson(i as Map)],
+  );
 }
 
 /// Stand-ins used only in demo mode, where there is no server.
@@ -185,4 +299,39 @@ Advice demoAdvice(AdviceMode mode, List<ActionFacts> facts) {
           : Advice(message: '$head Your plan looks workable. Keep it.');
     }(),
   };
+}
+
+CoachReport demoCoach(String date, List<CoachFacts> goals) {
+  final items = [
+    for (final g in goals)
+      () {
+        final percent = g.percent;
+        final first = g.actions.firstOrNull;
+        final heavy =
+            percent != null &&
+            percent < 60 &&
+            first != null &&
+            first.perWeek > 1;
+        return CoachItem(
+          goalId: g.goalId,
+          message: percent == null
+              ? 'There is not enough recorded yet to judge this one.'
+              : percent >= 80
+              ? 'You are doing most of what you planned.'
+              : 'You are doing less than you planned.',
+          tip: heavy
+              ? 'Make the week lighter and build up again.'
+              : 'Tie the step to something you already do each day.',
+          actionId: heavy ? g.actionIds.first : null,
+          perWeek: heavy ? math.max(1, (first.perWeek / 2).ceil()) : null,
+        );
+      }(),
+  ];
+  return CoachReport(
+    date: date,
+    summary:
+        'Sample advice for demo mode. With your server connected, Gemini '
+        'writes this from your own records.',
+    items: items,
+  );
 }

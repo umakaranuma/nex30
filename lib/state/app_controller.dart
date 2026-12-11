@@ -9,6 +9,8 @@ import '../core/config/env.dart';
 import '../core/database/local_store.dart';
 import '../core/database/outbox.dart';
 import '../core/utils/dates.dart';
+import '../domain/catalog.dart';
+import '../domain/coach.dart';
 import '../domain/schedule.dart';
 import '../domain/sprint.dart';
 import '../domain/vision.dart';
@@ -122,8 +124,7 @@ class AppData {
         .length;
   }
 
-  bool get canRecover =>
-      isPro || recoveriesUsed < AppConfig.freeRecoveries;
+  bool get canRecover => isPro || recoveriesUsed < AppConfig.freeRecoveries;
 
   /// The board opens once there has been a sprint to put on it.
   bool get visionUnlocked => goals.any((g) => g.status != GoalStatus.later);
@@ -737,10 +738,7 @@ class AppController extends Notifier<AppData> {
       plan,
       replaceId ?? _uuid.v4(),
       GoalStatus.active,
-    ).copyWith(
-      visionImage: before?.visionImage,
-      visionWhy: before?.visionWhy,
-    );
+    ).copyWith(visionImage: before?.visionImage, visionWhy: before?.visionWhy);
     final actions = [
       for (var i = 0; i < plan.actions.length; i++)
         _actionFrom(plan.actions[i], goal.id, i),
@@ -1246,11 +1244,7 @@ class AppController extends Notifier<AppData> {
     final about = state.about;
     final minutes = about.minutes ?? 15;
     final result = _remote != null
-        ? await _remote!.breakdown(
-            text,
-            minutes,
-            about.difficulties.join(', '),
-          )
+        ? await _remote!.breakdown(text, minutes, about.difficulties.join(', '))
         : await _pretend(() => demoBreakdown(text, minutes));
     if (result.isNotEmpty) await _countAi();
     return result;
@@ -1267,6 +1261,117 @@ class AppController extends Notifier<AppData> {
         : await _pretend(() => demoAdvice(mode, facts));
     await _countAi();
     return result;
+  }
+
+  // ------------------------------------------------------------------ coach
+
+  /// The last advice this account was given, kept on the phone so reading it
+  /// again costs nothing.
+  CoachReport? get coachReport {
+    final saved = _store.read('coach');
+    if (saved == null || saved['owner'] != state.ownerId) return null;
+    return CoachReport.fromJson(saved);
+  }
+
+  Future<void> _saveCoach(CoachReport report) =>
+      _store.write('coach', {...report.toJson(), 'owner': state.ownerId});
+
+  /// The facts the coach is given: counts for the last two weeks and the
+  /// person's own notes, for each resolution it may discuss.
+  List<CoachFacts> coachFacts() {
+    final planner = state.planner;
+    final since = addDays(state.today, -13);
+    final result = <CoachFacts>[];
+    for (final goal in state.activeGoals) {
+      final actions = planner.actionsOf(goal).take(6).toList();
+      if (actions.isEmpty || !aiMayDiscuss(goal, actions)) continue;
+      final check = checkGoal(planner, goal);
+      final notes = <ActionLog>[];
+      final facts = <ActionFacts>[];
+      for (final a in actions) {
+        var done = 0, small = 0, skipped = 0;
+        for (final l in planner.logsOf(a)) {
+          if (l.date.isBefore(since)) continue;
+          if (l.status == LogStatus.done) done++;
+          if (l.status == LogStatus.small) small++;
+          if (l.status == LogStatus.skipped) skipped++;
+          final note = l.note;
+          if (note != null &&
+              note.isNotEmpty &&
+              note != recoveredNote &&
+              !mentionsAlcohol(note)) {
+            notes.add(l);
+          }
+        }
+        facts.add(
+          ActionFacts(
+            goal: goal.title,
+            action: a.title,
+            perWeek: a.timesPerWeek,
+            minutes: a.minutes,
+            done: done,
+            small: small,
+            skipped: skipped,
+          ),
+        );
+      }
+      notes.sort((a, b) => b.date.compareTo(a.date));
+      result.add(
+        CoachFacts(
+          goalId: goal.id,
+          goal: goal.title,
+          status: check.pace?.label ?? 'Just started',
+          percent: check.percent,
+          actions: facts,
+          actionIds: [for (final a in actions) a.id],
+          notes: [for (final l in notes.take(5)) l.note!],
+        ),
+      );
+    }
+    return result.take(6).toList();
+  }
+
+  Future<CoachReport> askCoach() async {
+    _requireAi();
+    final facts = coachFacts();
+    if (facts.isEmpty) {
+      throw const BackendError(
+        'There is nothing the AI coach can look at yet. Start a resolution '
+        'with a daily step first.',
+      );
+    }
+    final date = dateKey(state.today);
+    final report = _remote != null
+        ? await _remote!.coach(date, facts)
+        : await _pretend(() => demoCoach(date, facts));
+    await _saveCoach(report);
+    await _countAi();
+    return report;
+  }
+
+  /// Takes the coach's one change for a resolution, once the person agrees.
+  Future<void> applyCoach(CoachItem item) async {
+    final report = coachReport;
+    final action = state.planner.actions
+        .where((a) => a.id == item.actionId)
+        .firstOrNull;
+    if (report == null || action == null) return;
+    await adjust(
+      action,
+      perWeek: item.perWeek,
+      minutes: item.minutes,
+      smallTitle: item.smallTitle,
+    );
+    await _saveCoach(
+      CoachReport(
+        date: report.date,
+        summary: report.summary,
+        items: [
+          for (final i in report.items)
+            if (i.goalId == item.goalId) i.withoutChange() else i,
+        ],
+      ),
+    );
   }
 
   // ---------------------------------------------------------------- billing

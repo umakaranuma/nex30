@@ -26,7 +26,7 @@ class TodayScreen extends ConsumerStatefulWidget {
 }
 
 class _TodayScreenState extends ConsumerState<TodayScreen> {
-  bool _showDone = false;
+  bool _showDone = true;
 
   @override
   Widget build(BuildContext context) {

@@ -82,7 +82,7 @@ void main() {
       Future<void> toTop() async {
         await tester.drag(
           find.byType(ListView).hitTestable().first,
-          const Offset(0, 3000),
+          const Offset(0, 20000),
         );
         await tester.pumpAndSettle();
       }
@@ -236,6 +236,11 @@ void main() {
 
       // The heatmap, the coach and what got in the way.
       await tap(find.text('Progress'));
+      await tester.scrollUntilVisible(
+        find.text('30-Day Consistency'),
+        200,
+        scrollable: find.byType(Scrollable).hitTestable().first,
+      );
       expect(find.text('30-Day Consistency'), findsOneWidget);
       await tap(find.text('Week').first);
       await tap(find.textContaining('Year 2027'));
@@ -266,6 +271,7 @@ void main() {
       await container.read(appProvider.notifier).refresh();
       await tester.pumpAndSettle();
       await tap(find.text('Today'));
+      await toTop();
       expect(find.text('Welcome back'), findsOneWidget);
       await tap(find.text('Make this easier'));
       expect(find.text('Save changes'), findsOneWidget);

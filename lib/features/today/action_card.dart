@@ -13,6 +13,8 @@ import '../../domain/schedule.dart';
 import '../../models/models.dart';
 import '../../state/app_controller.dart';
 import '../goals/adjust_sheet.dart';
+import 'step_details.dart';
+import 'step_note.dart';
 import 'today_controls.dart';
 import 'today_sheets.dart';
 
@@ -82,15 +84,35 @@ class _ActionCardState extends ConsumerState<ActionCard> {
       item.goal.title,
       item.goal.area,
     );
+    final c = context.colors;
+    // This week's sessions as a strip, one piece for each.
+    final week = item.goal.kind == GoalKind.routine
+        ? data.planner.week(item.goal, action, weekStart(data.today))
+        : null;
     final header = Row(
       children: [
-        ExcludeSemantics(child: IconTile(icon, color: context.colors.primary)),
+        ExcludeSemantics(child: _Badge(icon)),
         const SizedBox(width: Gap.card),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(action.title, style: context.texts.titleSmall),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(action.title, style: context.texts.titleSmall),
+                  ),
+                  // Says the card opens.
+                  Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: c.textMuted,
+                    semanticLabel: 'See details',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
               Text(
                 [
                   if (action.minutes != null) '${action.minutes} min',
@@ -101,9 +123,7 @@ class _ActionCardState extends ConsumerState<ActionCard> {
               if (extra.isNotEmpty)
                 Text(
                   extra,
-                  style: context.texts.bodySmall?.copyWith(
-                    color: context.colors.primary,
-                  ),
+                  style: context.texts.bodySmall?.copyWith(color: c.primary),
                 ),
             ],
           ),
@@ -114,13 +134,26 @@ class _ActionCardState extends ConsumerState<ActionCard> {
     );
 
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(Gap.card, Gap.card, Gap.xs, Gap.card),
+      onTap: () => showStepDetails(context, item),
+      borderColor: c.border.withValues(alpha: 0.45),
+      padding: const EdgeInsets.fromLTRB(Gap.card, Gap.card, 2, Gap.card),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           header,
+          if (week != null && week.planned > 1 && week.planned <= 14) ...[
+            const SizedBox(height: Gap.card),
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: _WeekStrip(
+                planned: week.planned,
+                done: week.done,
+                small: week.small,
+              ),
+            ),
+          ],
           if (counter) ...[
-            const SizedBox(height: Gap.s),
+            const SizedBox(height: Gap.card),
             Padding(
               padding: const EdgeInsets.only(right: Gap.s),
               child: Align(alignment: Alignment.centerRight, child: controls),
@@ -147,13 +180,13 @@ class _ActionCardState extends ConsumerState<ActionCard> {
                             : done / action.subTasks.length,
                         minHeight: 6,
                         borderRadius: BorderRadius.circular(99),
-                        backgroundColor: context.colors.border,
+                        backgroundColor: c.border,
                       ),
                     ),
                     const SizedBox(width: Gap.s),
                     Icon(
                       open ? Icons.expand_less : Icons.expand_more,
-                      color: context.colors.textMuted,
+                      color: c.textMuted,
                     ),
                   ],
                 ),
@@ -171,13 +204,19 @@ class _ActionCardState extends ConsumerState<ActionCard> {
     final action = item.action;
     return IconButton(
       tooltip: 'More for ${action.title}',
-      icon: Icon(Icons.more_vert, color: context.colors.textMuted),
+      icon: Icon(Icons.more_vert, size: 20, color: context.colors.textMuted),
       padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 36, minHeight: 48),
       onPressed: () async {
         final choice = await showActionSheet(
           context,
           title: action.title,
           actions: [
+            const SheetAction(
+              'details',
+              Icons.bar_chart_outlined,
+              'See details',
+            ),
             if (action.type == TrackingType.duration)
               const SheetAction(
                 'done',
@@ -206,18 +245,21 @@ class _ActionCardState extends ConsumerState<ActionCard> {
         if (choice == null || !context.mounted) return;
         final app = ref.read(appProvider.notifier);
         switch (choice) {
+          case 'details':
+            await showStepDetails(context, item);
           case 'done':
+            final messenger = ScaffoldMessenger.of(context);
+            final navigator = Navigator.of(context);
             await app.toggleDone(action, date: item.date);
+            offerNote(messenger, navigator, app, action, item.date);
           case 'note':
-            final note = await askText(
+            await editNote(
               context,
-              title: 'A note for today',
-              initial: item.log?.note ?? '',
-              maxLength: 200,
+              app,
+              action,
+              item.date,
+              initial: noteOf(item.log),
             );
-            if (note != null) {
-              await app.addNote(action, note, date: item.date);
-            }
           case 'smaller':
             await showSmallerStep(context, item);
           case 'move':
@@ -260,9 +302,13 @@ class _ControlsState extends ConsumerState<_Controls> {
 
   Future<void> _done() async {
     HapticFeedback.mediumImpact();
-    await ref
-        .read(appProvider.notifier)
-        .toggleDone(widget.item.action, date: widget.item.date);
+    // Taken first: this card leaves the list once the step is done.
+    final app = ref.read(appProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final item = widget.item;
+    await app.toggleDone(item.action, date: item.date);
+    offerNote(messenger, navigator, app, item.action, item.date);
   }
 
   Future<void> _timer() async {
@@ -316,47 +362,56 @@ class _ControlsState extends ConsumerState<_Controls> {
     final a = item.action;
     final started = ref.watch(appProvider.select((d) => d.timers[a.id]));
 
-    Widget round(String tooltip, IconData icon, VoidCallback onPressed) =>
-        IconButton.filledTonal(
-          tooltip: tooltip,
-          iconSize: 26,
-          style: IconButton.styleFrom(
-            minimumSize: const Size.square(48),
-            foregroundColor: context.colors.primary,
-            backgroundColor: context.colors.primary.withValues(alpha: 0.14),
-          ),
-          onPressed: onPressed,
-          icon: Icon(icon),
-        );
-
     if (_addsAmount(item)) {
-      return round('Add amount: ${a.title}', Icons.add, _add);
+      final target = item.goal.targetAmount ?? 0;
+      final total = ref.watch(
+        appProvider.select((d) => d.planner.total(item.goal)),
+      );
+      return RingButton(
+        tooltip: 'Add amount: ${a.title}',
+        icon: Icons.add,
+        onPressed: _add,
+        progress: target > 0 ? total / target : 0,
+      );
     }
+    final value = item.log?.value ?? 0;
     if (a.type == TrackingType.duration) {
+      final clock = _clock(started);
+      final seconds =
+          value * 60 +
+          (started == null
+              ? 0
+              : ref.read(clockProvider)().difference(started).inSeconds);
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          round(
-            started == null ? 'Start ${a.title}' : 'Stop ${a.title}',
-            started == null ? Icons.play_arrow : Icons.stop,
-            _timer,
+          RingButton(
+            tooltip: started == null ? 'Start ${a.title}' : 'Stop ${a.title}',
+            icon: started == null
+                ? Icons.play_arrow_rounded
+                : Icons.stop_rounded,
+            onPressed: _timer,
+            progress: a.target > 0 ? seconds / (a.target * 60) : 0,
           ),
-          Text(_clock(started), style: context.texts.labelMedium),
+          Text(clock, style: context.texts.labelSmall),
         ],
       );
     }
-    final done = round(
-      item.goal.kind == GoalKind.project
+    final done = TickButton(
+      tooltip: item.goal.kind == GoalKind.project
           ? 'Complete task: ${a.title}'
           : 'Done: ${a.title}',
-      Icons.check,
-      _done,
+      onPressed: _done,
     );
     if (a.type != TrackingType.targetNumber) return done;
-    final value = item.log?.value ?? 0;
     // Counting up by ones only makes sense for small numbers.
     if (a.target > 20) {
-      return round('Add amount: ${a.title}', Icons.add, _add);
+      return RingButton(
+        tooltip: 'Add amount: ${a.title}',
+        icon: Icons.add,
+        onPressed: _add,
+        progress: value / a.target,
+      );
     }
     return Wrap(
       alignment: WrapAlignment.end,
@@ -372,6 +427,77 @@ class _ControlsState extends ConsumerState<_Controls> {
         ),
         done,
       ],
+    );
+  }
+}
+
+/// The step's picture, on a soft tinted tile.
+class _Badge extends StatelessWidget {
+  const _Badge(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            c.primary.withValues(alpha: 0.20),
+            c.primary.withValues(alpha: 0.07),
+          ],
+        ),
+      ),
+      child: Icon(icon, size: 22, color: c.primary),
+    );
+  }
+}
+
+/// One piece for each session this week: full, small step, or still open.
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({
+    required this.planned,
+    required this.done,
+    required this.small,
+  });
+
+  final int planned;
+  final int done;
+  final int small;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    // The line above already says it in words.
+    return ExcludeSemantics(
+      child: Row(
+        children: [
+          for (var i = 0; i < planned; i++) ...[
+            if (i > 0) const SizedBox(width: 3),
+            Expanded(
+              child: Container(
+                height: 4,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(99),
+                  color: c.primary.withValues(
+                    alpha: i < done
+                        ? 1
+                        : i < done + small
+                        ? 0.55
+                        : 0.14,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -417,86 +543,133 @@ class DoneTile extends ConsumerWidget {
     final actions = ref.read(appProvider.notifier);
     final small = item.log?.status == LogStatus.small;
     final timed = item.action.type == TrackingType.duration;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, Gap.s, Gap.xs, Gap.s),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                item.skipped
-                    ? Icons.remove_circle_outline
-                    : small
-                    ? Icons.check_circle_outline
-                    : Icons.check_circle,
-                color: item.skipped ? c.textMuted : c.primary,
-                semanticLabel: item.skipped
-                    ? 'Skipped'
-                    : small
-                    ? 'Small step done'
-                    : 'Done',
-              ),
-              const SizedBox(width: Gap.card),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.action.title, style: context.texts.titleSmall),
-                    Text(
-                      logSummary(item.action, item.log, item.goal.kind),
-                      style: context.texts.bodySmall,
-                    ),
-                  ],
+    // A skip already shows its reason in the line under the title.
+    final note = item.skipped ? '' : noteOf(item.log);
+    void write() => editNote(
+      context,
+      actions,
+      item.action,
+      item.date,
+      initial: noteOf(item.log),
+    );
+
+    return InkWell(
+      onTap: () => showStepDetails(context, item),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, Gap.s, Gap.xs, Gap.s),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: item.skipped || small
+                        ? c.primary.withValues(alpha: 0.12)
+                        : c.primary,
+                  ),
+                  child: Icon(
+                    item.skipped ? Icons.remove_rounded : Icons.check_rounded,
+                    size: 18,
+                    color: item.skipped
+                        ? c.textMuted
+                        : small
+                        ? c.primary
+                        : c.onPrimary,
+                    semanticLabel: item.skipped
+                        ? 'Skipped'
+                        : small
+                        ? 'Small step done'
+                        : 'Done',
+                  ),
                 ),
-              ),
-              if (_addsAmount(item))
-                IconButton(
-                  tooltip: 'Add more',
-                  icon: const Icon(Icons.add),
-                  onPressed: () async {
-                    final amount = await askAmount(
-                      context,
-                      title: 'Add amount',
-                      unit: item.goal.unit,
-                    );
-                    if (amount != null) {
-                      await actions.addAmount(
-                        item.action,
-                        amount,
-                        date: item.date,
+                const SizedBox(width: Gap.card),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.action.title, style: context.texts.titleSmall),
+                      Text(
+                        logSummary(item.action, item.log, item.goal.kind),
+                        style: context.texts.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                if (_addsAmount(item))
+                  IconButton(
+                    tooltip: 'Add more',
+                    icon: const Icon(Icons.add),
+                    onPressed: () async {
+                      final amount = await askAmount(
+                        context,
+                        title: 'Add amount',
+                        unit: item.goal.unit,
                       );
-                    }
-                  },
+                      if (amount != null) {
+                        await actions.addAmount(
+                          item.action,
+                          amount,
+                          date: item.date,
+                        );
+                      }
+                    },
+                  ),
+                if (!item.skipped)
+                  IconButton(
+                    tooltip: 'Note for ${item.action.title}',
+                    icon: Icon(
+                      note.isEmpty ? Icons.note_add_outlined : Icons.edit_note,
+                      color: c.primary,
+                    ),
+                    onPressed: write,
+                  ),
+                IconButton(
+                  tooltip: 'Undo ${item.action.title}',
+                  icon: const Icon(Icons.undo),
+                  onPressed: () => actions.clear(item.action, date: item.date),
                 ),
-              IconButton(
-                tooltip: 'Undo ${item.action.title}',
-                icon: const Icon(Icons.undo),
-                onPressed: () => actions.clear(item.action, date: item.date),
-              ),
-            ],
-          ),
-          if (small)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => timed
-                    ? actions.toggleTimer(item.action)
-                    : actions.toggleDone(item.action, date: item.date),
-                child: Text(
-                  !timed
-                      ? 'Did the full action'
-                      : ref.watch(
-                          appProvider.select(
-                            (d) => d.timers.containsKey(item.action.id),
-                          ),
-                        )
-                      ? 'Stop timer'
-                      : 'Continue',
-                ),
-              ),
+              ],
             ),
-        ],
+            if (note.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(left: 40, top: Gap.xs, right: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Gap.card,
+                  vertical: Gap.s,
+                ),
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: c.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(Gap.control),
+                ),
+                child: Text(note, style: context.texts.bodyMedium),
+              ),
+            if (small)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => timed
+                      ? actions.toggleTimer(item.action)
+                      : actions.toggleDone(item.action, date: item.date),
+                  child: Text(
+                    !timed
+                        ? 'Did the full action'
+                        : ref.watch(
+                            appProvider.select(
+                              (d) => d.timers.containsKey(item.action.id),
+                            ),
+                          )
+                        ? 'Stop timer'
+                        : 'Continue',
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -259,6 +259,37 @@ class SupabaseService {
     );
   }
 
+  Future<CoachReport> coach(String date, List<CoachFacts> goals) async {
+    final data = await _invoke('ai-coach', {
+      'goals': [for (final g in goals) g.toJson()],
+    });
+    final items = <CoachItem>[];
+    for (final raw in data['goals'] as List? ?? const []) {
+      final index = (raw['index'] as num?)?.round() ?? -1;
+      if (index < 0 || index >= goals.length) continue;
+      final goal = goals[index];
+      final step = (raw['action_index'] as num?)?.round();
+      items.add(
+        CoachItem(
+          goalId: goal.goalId,
+          message: raw['message'] as String,
+          tip: raw['tip'] as String? ?? '',
+          actionId: step != null && step >= 0 && step < goal.actionIds.length
+              ? goal.actionIds[step]
+              : null,
+          perWeek: (raw['per_week'] as num?)?.round(),
+          minutes: (raw['minutes'] as num?)?.round(),
+          smallTitle: raw['small_title'] as String?,
+        ),
+      );
+    }
+    return CoachReport(
+      date: date,
+      summary: data['summary'] as String? ?? '',
+      items: items,
+    );
+  }
+
   Future<void> deleteAccount() => _invoke('delete-account', const {});
 
   Future<Map<String, dynamic>> _invoke(

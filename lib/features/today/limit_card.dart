@@ -47,83 +47,119 @@ class LimitCard extends ConsumerWidget {
         : left == 0
         ? 'At your limit'
         : '${formatAmount(left)}$unit left today';
+    final tone = over ? c.danger : c.primary;
+
+    // How much of the day's allowance is used, with the number in the middle.
+    final gauge = SizedBox.square(
+      dimension: 64,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CircularProgressIndicator(
+            value: limit == null || limit <= 0
+                ? 0
+                : ((value ?? 0) / limit).clamp(0, 1),
+            strokeWidth: 6,
+            strokeCap: StrokeCap.round,
+            color: tone,
+            backgroundColor: c.primary.withValues(alpha: 0.14),
+            semanticsLabel: limit == null
+                ? status
+                : '${formatAmount(value ?? 0)} of '
+                      '${formatAmount(limit)}$unit',
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ExcludeSemantics(
+                child: Text(
+                  value == null ? '–' : '${formatAmount(value)}$unit',
+                  style: context.texts.titleLarge?.copyWith(color: tone),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
 
     return AppCard(
-      padding: const EdgeInsets.all(14),
+      borderColor: (over ? c.danger : c.border).withValues(alpha: 0.45),
+      padding: const EdgeInsets.all(Gap.card),
       onTap: opens ? () => openGoal(context, goal.id) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ExcludeSemantics(
-                child: IconTile(goalIcon(goal), color: goalTint(context, goal)),
-              ),
-              const SizedBox(width: Gap.card),
+              gauge,
+              const SizedBox(width: Gap.m),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(goal.title, style: context.texts.titleSmall),
+                    Row(
+                      children: [
+                        ExcludeSemantics(
+                          child: Icon(
+                            goalIcon(goal),
+                            size: 16,
+                            color: c.primary,
+                          ),
+                        ),
+                        const SizedBox(width: Gap.xs),
+                        Flexible(
+                          child: Text(
+                            goal.title,
+                            style: context.texts.titleSmall,
+                          ),
+                        ),
+                        if (opens)
+                          Icon(
+                            Icons.chevron_right,
+                            size: 18,
+                            color: c.textMuted,
+                          ),
+                      ],
+                    ),
                     Text(
                       limit == null
                           ? 'Daily number'
                           : 'Limit ${formatAmount(limit)}$unit a day',
                       style: context.texts.bodySmall,
                     ),
-                  ],
-                ),
-              ),
-              if (opens) Icon(Icons.chevron_right, color: c.textMuted),
-            ],
-          ),
-          const SizedBox(height: Gap.card),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                    const SizedBox(height: 2),
                     Text(
                       status,
-                      style: context.texts.bodySmall?.copyWith(
-                        color: over ? c.warning : null,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    LinearProgressIndicator(
-                      value: limit == null || limit <= 0
-                          ? 0
-                          : ((value ?? 0) / limit).clamp(0, 1),
-                      minHeight: 6,
-                      borderRadius: BorderRadius.circular(99),
-                      backgroundColor: c.border,
-                      color: over ? c.warning : c.primary,
-                      semanticsLabel: limit == null
-                          ? status
-                          : '${formatAmount(value ?? 0)} of '
-                                '${formatAmount(limit)}$unit',
+                      style: context.texts.labelLarge?.copyWith(color: tone),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: Gap.m),
-              screen
-                  ? SquareButton(
-                      tooltip: measureAction(goal)!,
-                      icon: Icons.edit_note,
-                      onPressed: () => logMeasurement(context, ref, goal),
-                    )
-                  : CountStepper(
-                      label: formatAmount(value ?? 0),
-                      name: goal.title,
-                      onLess: (value ?? 0) > 0
-                          ? () => set((value ?? 0) - 1)
-                          : null,
-                      onMore: () => set((value ?? 0) + 1),
-                    ),
             ],
+          ),
+          const SizedBox(height: Gap.s),
+          Align(
+            alignment: Alignment.centerRight,
+            child: screen
+                ? Tooltip(
+                    message: measureAction(goal)!,
+                    child: FilledButton.tonalIcon(
+                      style: compactButton,
+                      onPressed: () => logMeasurement(context, ref, goal),
+                      icon: const Icon(Icons.edit_note, size: 18),
+                      label: const Text('Log today'),
+                    ),
+                  )
+                : CountStepper(
+                    label: formatAmount(value ?? 0),
+                    name: goal.title,
+                    onLess: (value ?? 0) > 0
+                        ? () => set((value ?? 0) - 1)
+                        : null,
+                    onMore: () => set((value ?? 0) + 1),
+                  ),
           ),
         ],
       ),
