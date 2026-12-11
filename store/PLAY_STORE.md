@@ -6,8 +6,11 @@ Prepared 11 December 2026. Replace everything in `[SQUARE BRACKETS]`.
 
 | # | Missing | Why it blocks you |
 |---|---------|-------------------|
-| 1 | Publish the website: the pages are in `fynux_web/public/nex30/` but not pushed | Play needs working privacy and deletion links |
+| 1 | `revenuecat-webhook` and `delete-account` are not deployed | Pro cannot switch on, and account deletion (which Play requires) fails |
 | 2 | RevenueCat Google key and subscriptions (key is empty) | The Pro sheet says "Plans are not available on this device yet" |
+
+The full ordered steps, from the backend to a tested purchase, are in
+[RELEASE_GUIDE.md](RELEASE_GUIDE.md).
 
 ## Timeline
 
@@ -197,12 +200,7 @@ The app targets API 36, which meets Google's current requirement.
 
 ## Step 8. Subscriptions
 
-1. Upload the first bundle to **Internal testing** (Play needs it before you can add products).
-2. Monetise › Subscriptions: create `nex30_pro` with base plans `monthly` and `annual`. Set your prices.
-3. In RevenueCat: add the Android app `com.fynux.nex30`, connect a Google service account, create the entitlement `pro`, and an offering with a Monthly and an Annual package.
-4. Put the public Google key in `env.json` as `REVENUECAT_PUBLIC_GOOGLE_KEY` (the privacy and terms links are already there).
-5. Point the RevenueCat webhook at your `revenuecat-webhook` function (see `README.md`).
-6. Rebuild, upload, and test a purchase with a licence tester account.
+Follow [RELEASE_GUIDE.md](RELEASE_GUIDE.md), Parts 4 to 7.
 
 ## Step 9. Test and publish
 

@@ -330,7 +330,9 @@ class KuralController extends ChangeNotifier {
       _isPro =
           profile?['is_pro'] == true &&
           (expires == null || expires.isAfter(DateTime.now().toUtc()));
-      _fullName = profile?['full_name'] as String?;
+      _fullName =
+          profile?['full_name'] as String? ??
+          client!.auth.currentUser?.userMetadata?['full_name'] as String?;
       await _rememberPro(expires);
       final remoteSettings = await client!
           .from('widget_preferences')
@@ -531,9 +533,10 @@ class KuralController extends ChangeNotifier {
     await _reloadCollections();
   }
 
+  /// Supabase Auth emails the code itself, through the project's SMTP settings.
   Future<void> sendRegistrationCode(String email) async {
     if (client == null) throw StateError('Account service is unavailable.');
-    await client!.functions.invoke('send-otp', body: {'email': email.trim()});
+    await client!.auth.signInWithOtp(email: email.trim());
   }
 
   Future<void> register({
@@ -543,16 +546,28 @@ class KuralController extends ChangeNotifier {
     required String fullName,
   }) async {
     if (client == null) throw StateError('Account service is unavailable.');
-    await client!.functions.invoke(
-      'verify-and-register',
-      body: {
-        'email': email.trim(),
-        'otp': code.trim(),
-        'password': password,
-        'full_name': fullName.trim(),
-      },
-    );
-    await signIn(email, password);
+    final auth = client!.auth;
+    // A code works once. If saving the password failed last time, the email is
+    // already proven and only the password still has to be set.
+    if (auth.currentUser?.email?.toLowerCase() != email.trim().toLowerCase()) {
+      final result = await auth.verifyOTP(
+        type: OtpType.email,
+        email: email.trim(),
+        token: code.trim(),
+      );
+      if (result.session == null) {
+        throw StateError('That code is wrong or has expired.');
+      }
+    }
+    final name = {'full_name': fullName.trim()};
+    try {
+      await auth.updateUser(UserAttributes(password: password, data: name));
+    } on AuthException catch (error) {
+      // An address that had an account, given the password it already has.
+      if (error.code != 'same_password') rethrow;
+      await auth.updateUser(UserAttributes(data: name));
+    }
+    await _openSession();
   }
 
   Future<void> signIn(String email, String password) async {
@@ -561,6 +576,10 @@ class KuralController extends ChangeNotifier {
       email: email.trim(),
       password: password,
     );
+    await _openSession();
+  }
+
+  Future<void> _openSession() async {
     _userId = client!.auth.currentUser?.id;
     _favorites = await store.favorites(_owner);
     await _loadAccount();

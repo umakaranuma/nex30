@@ -21,9 +21,3 @@ content_path = "./supabase/templates/reset.html"
 # RevenueCat cannot send a Supabase JWT; the function checks its own secret.
 [functions.revenuecat-webhook]
 verify_jwt = false
-
-[functions.send-otp]
-verify_jwt = false
-
-[functions.verify-and-register]
-verify_jwt = false

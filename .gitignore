@@ -56,3 +56,8 @@ android/key.properties
 
 # Local visual smoke-check captures
 .codex-smoke/
+
+# Google Cloud service account keys
+*service-account*.json
+revenuecat-key.json
+play-credentials*.json

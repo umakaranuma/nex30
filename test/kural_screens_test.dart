@@ -606,12 +606,15 @@ void main() {
   test('server errors read as sentences', () {
     expect(
       friendlyError(
-        const FunctionException(
-          status: 429,
-          details: {'error': 'rate_limited'},
-        ),
+        const AuthException('slow down', code: 'over_email_send_rate_limit'),
       ),
-      contains('Wait 15 minutes'),
+      contains('Wait a minute'),
+    );
+    expect(
+      friendlyError(
+        const FunctionException(status: 404, details: {'code': 'NOT_FOUND'}),
+      ),
+      contains('not available yet'),
     );
     expect(
       friendlyError(const SocketException('Failed host lookup')),
