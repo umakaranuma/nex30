@@ -19,6 +19,15 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.fynux.nex30/widget")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "pin") {
+                    KuralWidgetProvider.requestPin(this)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.fynux.nex30/lock_screen")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

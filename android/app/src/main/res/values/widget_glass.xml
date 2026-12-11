@@ -4,4 +4,7 @@
     <item name="kural_widget_glass_auto" type="drawable">@drawable/kural_widget_glass_light</item>
     <item name="kural_widget_chip_glass_auto" type="drawable">@drawable/kural_widget_chip_glass_light</item>
     <item name="kural_widget_selected_glass_auto" type="drawable">@drawable/kural_widget_selected_glass_light</item>
+    <color name="widget_glass_accent">#0B736E</color>
+    <color name="widget_glass_text">#101C2B</color>
+    <color name="widget_glass_muted">#46586E</color>
 </resources>

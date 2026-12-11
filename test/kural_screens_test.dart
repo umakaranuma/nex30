@@ -192,6 +192,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final store = _MemoryStore(catalog);
+    // A fixed reading order. A random one can put a long quote on top and push
+    // the buttons below it past what the page has built.
+    await store.setSetting('rotation_seed', 'screens');
     final controller = pro
         ? _ProController(store, lockScreen: lockScreen)
         : KuralController(store: store, lockScreen: lockScreen);

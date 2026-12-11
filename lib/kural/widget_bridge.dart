@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show Brightness;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:home_widget/home_widget.dart';
 
 import 'quote.dart';
@@ -13,6 +13,7 @@ class KuralWidgetBridge {
   static const appGroup = 'group.com.fynux.nex30.kuralwidget';
   static const androidProvider = 'KuralWidgetProvider';
   static const iosWidget = 'KuralWidget';
+  static const _android = MethodChannel('com.fynux.nex30/widget');
 
   bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
@@ -100,9 +101,8 @@ class KuralWidgetBridge {
       Platform.isAndroid &&
       (await HomeWidget.isRequestPinWidgetSupported() ?? false);
 
+  /// Not home_widget's own request, which sends no picture of the widget.
   Future<void> pin() async {
-    if (await canPin()) {
-      await HomeWidget.requestPinWidget(androidName: androidProvider);
-    }
+    if (await canPin()) await _android.invokeMethod<void>('pin');
   }
 }

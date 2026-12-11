@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
+import android.os.Bundle
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetPlugin
 
@@ -26,6 +27,11 @@ class KuralWidgetProvider : AppWidgetProvider() {
     }
 
     private fun render(context: Context, manager: AppWidgetManager, id: Int) {
+        manager.updateAppWidget(id, views(context, id))
+    }
+
+    /** The widget as this reader has it: their thought, design and theme. */
+    private fun views(context: Context, id: Int): RemoteViews {
         val prefs = HomeWidgetPlugin.getData(context)
         val pro = prefs.getBoolean("is_pro", false)
         val thought = KuralThought.current(context)
@@ -109,10 +115,30 @@ class KuralWidgetProvider : AppWidgetProvider() {
             tint(viewId, "text", "#F5F8FB")
             views.setInt(viewId, "setBackgroundResource", if (value == thought.mood) selected else chip)
         }
-        manager.updateAppWidget(id, views)
+        return views
     }
 
     companion object {
+        /**
+         * Opens Android's "Add to home screen" sheet. The sheet belongs to the
+         * phone and takes its colours; the widget pictured in it is ours.
+         */
+        fun requestPin(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val manager = AppWidgetManager.getInstance(context)
+            if (!manager.isRequestPinAppWidgetSupported) return
+            // Without a picture of our own, the sheet shows the plain sample from
+            // the layout, which cannot know what the reader chose in the app.
+            val extras = Bundle()
+            extras.putParcelable(
+                AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
+                KuralWidgetProvider().views(context, 0),
+            )
+            manager.requestPinAppWidget(
+                ComponentName(context, KuralWidgetProvider::class.java), extras, null,
+            )
+        }
+
         fun redraw(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, KuralWidgetProvider::class.java))
