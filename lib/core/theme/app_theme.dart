@@ -41,27 +41,27 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color onPrimary;
 
   static const dark = AppColors(
-    background: Color(0xFF0D1219),
-    card: Color(0xFF171F2A),
-    border: Color(0xFF293545),
-    text: Color(0xFFF5F8FC),
-    textMuted: Color(0xFFA8B6C8),
-    primary: Color(0xFF45D6A0),
-    accent: Color(0xFF61C9E8),
-    warning: Color(0xFFF59E0B),
+    background: Color(0xFF0D1719),
+    card: Color(0xFF152326),
+    border: Color(0xFF3B5553),
+    text: Color(0xFFF4FAF8),
+    textMuted: Color(0xFFA6BDB9),
+    primary: Color(0xFF5EEAD4),
+    accent: Color(0xFF5EEAD4),
+    warning: Color(0xFF5EEAD4),
     danger: Color(0xFFF43F5E),
-    onPrimary: Color(0xFF04130D),
+    onPrimary: Color(0xFF06312D),
   );
 
   static const light = AppColors(
-    background: Color(0xFFF5F7FA),
+    background: Color(0xFFF5F9F8),
     card: Color(0xFFFFFFFF),
-    border: Color(0xFFDDE5ED),
-    text: Color(0xFF0F172A),
-    textMuted: Color(0xFF526176),
-    primary: Color(0xFF059669),
-    accent: Color(0xFF0284C7),
-    warning: Color(0xFFD97706),
+    border: Color(0xFFD9E7E3),
+    text: Color(0xFF102624),
+    textMuted: Color(0xFF526864),
+    primary: Color(0xFF0F766E),
+    accent: Color(0xFF0F766E),
+    warning: Color(0xFF0F766E),
     danger: Color(0xFFE11D48),
     onPrimary: Color(0xFFFFFFFF),
   );
@@ -224,7 +224,7 @@ class AppTheme {
         ),
         hintStyle: TextStyle(color: c.textMuted),
         border: inputBorder(c.border),
-        enabledBorder: inputBorder(c.border),
+        enabledBorder: inputBorder(c.textMuted.withValues(alpha: 0.8)),
         focusedBorder: inputBorder(c.primary),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -267,19 +267,6 @@ class AppTheme {
         titleTextStyle: text.titleSmall,
         subtitleTextStyle: text.bodySmall,
         minVerticalPadding: Gap.card,
-      ),
-      popupMenuTheme: PopupMenuThemeData(
-        color: c.card,
-        elevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: c.border),
-        ),
-        textStyle: text.bodyMedium,
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: c.card,
-        shape: RoundedRectangleBorder(borderRadius: radius),
       ),
       dividerTheme: DividerThemeData(color: c.border, thickness: 1, space: 1),
       floatingActionButtonTheme: FloatingActionButtonThemeData(

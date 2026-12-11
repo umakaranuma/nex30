@@ -187,7 +187,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     end: Alignment.bottomCenter,
                     colors: [
                       c.accent.withValues(alpha: 0.22),
-                      const Color(0xFF8B5CF6).withValues(alpha: 0.10),
+                      c.primary.withValues(alpha: 0.08),
                       c.card,
                     ],
                   ),

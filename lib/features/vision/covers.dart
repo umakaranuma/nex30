@@ -1,126 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/widgets/option_icons.dart';
+import '../../core/theme/app_theme.dart';
 import '../../models/models.dart';
 import '../../services/vision_photos.dart';
 
 /// A built-in cover. Drawn in code, so it costs no download or storage.
 class Cover {
-  const Cover(this.id, this.label, this.icon, this.top, this.bottom);
+  const Cover(this.id, this.label, this.icon);
 
   final String id;
   final String label;
   final IconData icon;
-  final Color top;
-  final Color bottom;
 }
 
 const covers = <Cover>[
-  Cover(
-    'preset_fitness_01',
-    'Morning run',
-    Icons.directions_run,
-    Color(0xFFF59E0B),
-    Color(0xFF7C2D12),
-  ),
-  Cover(
-    'preset_fitness_02',
-    'Strength',
-    Icons.fitness_center,
-    Color(0xFF10B981),
-    Color(0xFF064E3B),
-  ),
-  Cover(
-    'preset_health_01',
-    'Fresh air',
-    Icons.air,
-    Color(0xFF38BDF8),
-    Color(0xFF0C4A6E),
-  ),
-  Cover(
-    'preset_health_02',
-    'Good food',
-    Icons.restaurant,
-    Color(0xFF84CC16),
-    Color(0xFF365314),
-  ),
-  Cover(
-    'preset_health_03',
-    'Rest',
-    Icons.bedtime,
-    Color(0xFF6366F1),
-    Color(0xFF1E1B4B),
-  ),
-  Cover(
-    'preset_calm_01',
-    'Phone away',
-    Icons.mobile_off,
-    Color(0xFF14B8A6),
-    Color(0xFF134E4A),
-  ),
-  Cover(
-    'preset_calm_02',
-    'Quiet mind',
-    Icons.self_improvement,
-    Color(0xFFA78BFA),
-    Color(0xFF3B0764),
-  ),
-  Cover(
-    'preset_learn_01',
-    'Reading',
-    Icons.menu_book,
-    Color(0xFFFB923C),
-    Color(0xFF431407),
-  ),
-  Cover(
-    'preset_learn_02',
-    'Language',
-    Icons.translate,
-    Color(0xFF06B6D4),
-    Color(0xFF164E63),
-  ),
-  Cover(
-    'preset_money_01',
-    'Savings',
-    Icons.savings,
-    Color(0xFF34D399),
-    Color(0xFF022C22),
-  ),
-  Cover(
-    'preset_money_02',
-    'Growth',
-    Icons.trending_up,
-    Color(0xFF22C55E),
-    Color(0xFF052E16),
-  ),
-  Cover(
-    'preset_work_01',
-    'Side project',
-    Icons.laptop_mac,
-    Color(0xFF3B82F6),
-    Color(0xFF172554),
-  ),
-  Cover(
-    'preset_people_01',
-    'Together',
-    Icons.groups,
-    Color(0xFFF472B6),
-    Color(0xFF500724),
-  ),
-  Cover(
-    'preset_style_01',
-    'Confidence',
-    Icons.checkroom,
-    Color(0xFFF43F5E),
-    Color(0xFF4C0519),
-  ),
-  Cover(
-    'preset_world_01',
-    'Adventure',
-    Icons.flight_takeoff,
-    Color(0xFF0EA5E9),
-    Color(0xFF1E3A8A),
-  ),
+  Cover('preset_fitness_01', 'Morning run', Icons.directions_run),
+  Cover('preset_fitness_02', 'Strength', Icons.fitness_center),
+  Cover('preset_health_01', 'Fresh air', Icons.air),
+  Cover('preset_health_02', 'Good food', Icons.restaurant),
+  Cover('preset_health_03', 'Rest', Icons.bedtime),
+  Cover('preset_calm_01', 'Phone away', Icons.mobile_off),
+  Cover('preset_calm_02', 'Quiet mind', Icons.self_improvement),
+  Cover('preset_learn_01', 'Reading', Icons.menu_book),
+  Cover('preset_learn_02', 'Language', Icons.translate),
+  Cover('preset_money_01', 'Savings', Icons.savings),
+  Cover('preset_money_02', 'Growth', Icons.trending_up),
+  Cover('preset_work_01', 'Side project', Icons.laptop_mac),
+  Cover('preset_people_01', 'Together', Icons.groups),
+  Cover('preset_style_01', 'Confidence', Icons.checkroom),
+  Cover('preset_world_01', 'Adventure', Icons.flight_takeoff),
 ];
 
 Cover defaultCover(LifeArea area) => covers.firstWhere(
@@ -139,18 +49,32 @@ Cover defaultCover(LifeArea area) => covers.firstWhere(
       },
 );
 
+/// A resolution's own scene: its colour and its picture.
+Cover resolutionCover(String id, String title, LifeArea area) {
+  final (icon, _) = resolutionArt(id, title, area);
+  return Cover('resolution', title, icon);
+}
+
 /// A card's picture: their photo, the cover they chose, or one for its area
 /// (as when the photo is on another phone).
 class CoverImage extends ConsumerWidget {
-  const CoverImage({super.key, required this.image, required this.area});
+  const CoverImage({
+    super.key,
+    required this.image,
+    required this.area,
+    this.fallback,
+  });
 
   final String? image;
   final LifeArea area;
 
+  /// Shown when there is no photo or chosen cover.
+  final Cover? fallback;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cover = covers.where((c) => c.id == image).firstOrNull;
-    final art = CoverArt(cover ?? defaultCover(area));
+    final art = CoverArt(cover ?? fallback ?? defaultCover(area));
     final photo = ref.watch(visionPhotosProvider).file(image);
     if (photo == null) return art;
     return Image.file(
@@ -172,7 +96,14 @@ class CoverArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: CustomPaint(
-      painter: _Scene(cover),
+      painter: _Scene(
+        cover,
+        context.colors.primary,
+        Color.alphaBlend(
+          context.colors.primary.withValues(alpha: 0.2),
+          context.colors.card,
+        ),
+      ),
       child: LayoutBuilder(
         builder: (_, box) => Center(
           child: Icon(
@@ -188,9 +119,11 @@ class CoverArt extends StatelessWidget {
 
 /// A sky, a low sun and two hills.
 class _Scene extends CustomPainter {
-  const _Scene(this.cover);
+  const _Scene(this.cover, this.top, this.bottom);
 
   final Cover cover;
+  final Color top;
+  final Color bottom;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -202,7 +135,7 @@ class _Scene extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [cover.top, cover.bottom],
+          colors: [top, bottom],
         ).createShader(rect),
     );
     canvas.drawCircle(
@@ -231,5 +164,6 @@ class _Scene extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Scene old) => old.cover.id != cover.id;
+  bool shouldRepaint(_Scene old) =>
+      old.cover.id != cover.id || old.top != top || old.bottom != bottom;
 }

@@ -285,6 +285,14 @@ class _EditorState extends ConsumerState<_Editor> {
         if (editing)
           TextButton(
             onPressed: () async {
+              final remove = await confirm(
+                context,
+                title: 'Remove this vision card?',
+                message: 'The card and its photo will be removed.',
+                action: 'Remove card',
+                cancelLabel: 'Keep card',
+              );
+              if (!remove || !mounted || !context.mounted) return;
               final app = ref.read(appProvider.notifier);
               Navigator.pop(context);
               await app.removeVision(widget.goal!);

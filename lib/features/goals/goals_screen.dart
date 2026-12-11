@@ -66,9 +66,14 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                       segments: const [
                         ButtonSegment(
                           value: false,
+                          icon: Icon(Icons.flag_outlined),
                           label: Text('Active Sprints'),
                         ),
-                        ButtonSegment(value: true, label: Text('Vision Board')),
+                        ButtonSegment(
+                          value: true,
+                          icon: Icon(Icons.image_outlined),
+                          label: Text('Vision Board'),
+                        ),
                       ],
                       selected: {_vision},
                       onSelectionChanged: (s) =>
@@ -134,7 +139,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                     leading: ExcludeSemantics(
                       child: IconTile(
                         goalIcon(g),
-                        color: areaColor(context.colors, g.area),
+                        color: goalTint(context, g),
                         size: 40,
                       ),
                     ),
@@ -183,7 +188,7 @@ class _SprintCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ExcludeSemantics(
-                child: IconTile(goalIcon(goal), color: areaColor(c, goal.area)),
+                child: IconTile(goalIcon(goal), color: goalTint(context, goal)),
               ),
               const SizedBox(width: Gap.card),
               Expanded(

@@ -9,7 +9,7 @@ import '../../domain/catalog.dart';
 import '../../models/models.dart';
 import '../../state/app_controller.dart';
 import 'magic_breakdown.dart';
-import 'resolution_tile.dart';
+import 'resolution_grid.dart';
 import 'setup_screen.dart';
 
 /// Add another resolution at any time of the year.
@@ -34,7 +34,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
       context.push('/paywall');
       return;
     }
-    context.pushReplacement('/setup', extra: [request]);
+    context.pushReplacement('/plan', extra: [request]);
   }
 
   void _addOwn() {
@@ -93,26 +93,30 @@ class _AddScreenState extends ConsumerState<AddScreen> {
             ),
             if (later.isNotEmpty) ...[
               const SectionTitle('Saved for later'),
-              for (final g in later)
-                _row(
-                  g.area,
-                  g.title,
-                  () => _open(SetupRequest(resolutionFor(g), goalId: g.id)),
-                ),
+              ResolutionGrid(
+                resolutions: [for (final g in later) resolutionFor(g)],
+                onTap: (r) {
+                  final g = later.firstWhere(
+                    (g) => resolutionFor(g).title == r.title,
+                  );
+                  _open(SetupRequest(r, goalId: g.id));
+                },
+              ),
             ],
             for (final area in areas)
               if (all.any((r) => r.area == area && !taken.contains(r.id))) ...[
                 SectionTitle(area.label),
-                for (final r in all)
-                  if (r.area == area && !taken.contains(r.id))
-                    _row(r.area, r.title, () => _open(SetupRequest(r))),
+                ResolutionGrid(
+                  resolutions: [
+                    for (final r in all)
+                      if (r.area == area && !taken.contains(r.id)) r,
+                  ],
+                  onTap: (r) => _open(SetupRequest(r)),
+                ),
               ],
           ],
         ),
       ),
     );
   }
-
-  Widget _row(LifeArea area, String title, VoidCallback onTap) =>
-      ResolutionTile(area: area, title: title, onTap: onTap);
 }

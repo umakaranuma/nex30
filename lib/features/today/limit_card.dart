@@ -58,7 +58,7 @@ class LimitCard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ExcludeSemantics(
-                child: IconTile(goalIcon(goal), color: areaColor(c, goal.area)),
+                child: IconTile(goalIcon(goal), color: goalTint(context, goal)),
               ),
               const SizedBox(width: Gap.card),
               Expanded(

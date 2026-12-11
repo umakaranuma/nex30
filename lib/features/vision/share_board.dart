@@ -67,12 +67,12 @@ class _Board extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Nex30',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF10B981),
+                color: c.primary,
               ),
             ),
             Text(

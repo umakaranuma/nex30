@@ -32,7 +32,10 @@ Future<void> showScorecard(
           ),
         ),
         const SizedBox(height: Gap.m),
-        PrimaryButton(label: 'Share image', onPressed: () => shareImage(card, 'nex30-scorecard.png')),
+        PrimaryButton(
+          label: 'Share image',
+          onPressed: () => shareImage(card, 'nex30-scorecard.png'),
+        ),
       ],
     ),
   );

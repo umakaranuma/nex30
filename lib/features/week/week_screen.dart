@@ -6,12 +6,14 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/dates.dart';
 import '../../core/widgets/labels.dart';
+import '../../core/widgets/pickers.dart';
 import '../../core/widgets/ui.dart';
 import '../../domain/schedule.dart';
 import '../../models/models.dart';
 import '../../state/app_controller.dart';
 import '../goals/adjust_sheet.dart';
 import '../today/today_sheets.dart';
+import '../../core/widgets/options.dart';
 
 /// The things that most often get in the way.
 const blockerReasons = ['No time', 'Low energy', 'Forgot', 'Traveled'];
@@ -206,6 +208,8 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
             children: [
               for (final reason in blockerReasons)
                 FilterChip(
+                  avatar: optionAvatar(reason),
+                  showCheckmark: false,
                   label: Text(reason),
                   selected: chosen.contains(reason),
                   onSelected: (on) {
@@ -321,7 +325,7 @@ class _Row extends ConsumerWidget {
               ? IconTile(Icons.check, color: context.colors.primary, size: 36)
               : IconTile(
                   goalIcon(item.goal),
-                  color: areaColor(context.colors, item.goal.area),
+                  color: goalTint(context, item.goal),
                   size: 36,
                 ),
         ),
@@ -350,10 +354,32 @@ class _Row extends ConsumerWidget {
             ],
           ),
         ),
-        PopupMenuButton<String>(
+        IconButton(
           tooltip: 'Change ${item.action.title}',
           icon: Icon(Icons.more_vert, color: context.colors.textMuted),
-          onSelected: (choice) async {
+          onPressed: () async {
+            final choice = await showActionSheet(
+              context,
+              title: item.action.title,
+              actions: [
+                if (!(item.log?.hasEffort ?? false)) ...[
+                  const SheetAction('move', Icons.event_repeat, 'Move'),
+                  const SheetAction(
+                    'skip',
+                    Icons.skip_next_outlined,
+                    'Skip this one',
+                  ),
+                ],
+                if (item.goal.kind != GoalKind.project)
+                  const SheetAction(
+                    'easier',
+                    Icons.spa_outlined,
+                    'Make this easier',
+                  ),
+                const SheetAction('open', Icons.open_in_new, 'Open resolution'),
+              ],
+            );
+            if (choice == null || !context.mounted) return;
             switch (choice) {
               case 'move':
                 await showMoveSheet(context, ref, item);
@@ -365,18 +391,6 @@ class _Row extends ConsumerWidget {
                 openGoal(context, item.goal.id);
             }
           },
-          itemBuilder: (_) => [
-            if (!(item.log?.hasEffort ?? false)) ...[
-              const PopupMenuItem(value: 'move', child: Text('Move')),
-              const PopupMenuItem(value: 'skip', child: Text('Skip this one')),
-            ],
-            if (item.goal.kind != GoalKind.project)
-              const PopupMenuItem(
-                value: 'easier',
-                child: Text('Make this easier'),
-              ),
-            const PopupMenuItem(value: 'open', child: Text('Open resolution')),
-          ],
         ),
       ],
     ),

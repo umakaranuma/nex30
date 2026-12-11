@@ -57,7 +57,11 @@ class _CheckIn extends ConsumerWidget {
           borderRadius: BorderRadius.circular(Gap.radius),
           child: SizedBox(
             height: 170,
-            child: CoverImage(image: goal.visionImage, area: goal.area),
+            child: CoverImage(
+              image: goal.visionImage,
+              area: goal.area,
+              fallback: resolutionCover(goal.resolution, goal.title, goal.area),
+            ),
           ),
         ),
         const SizedBox(height: Gap.card),
@@ -97,7 +101,7 @@ class _CheckIn extends ConsumerWidget {
                 return;
               }
               page.push(
-                '/setup',
+                '/plan',
                 extra: [SetupRequest(resolutionFor(goal), goalId: goal.id)],
               );
             }),
@@ -122,7 +126,7 @@ class _CheckIn extends ConsumerWidget {
         TextButton.icon(
           onPressed: () => leave(() => showVisionEditor(page, goal: goal)),
           icon: const Icon(Icons.edit_outlined),
-          label: const Text('Edit card'),
+          label: Text(goal.hasVision ? 'Edit card' : 'Add a picture and a why'),
         ),
       ],
     );

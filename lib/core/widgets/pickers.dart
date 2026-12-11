@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/supabase_service.dart';
@@ -90,22 +91,22 @@ Future<double?> askAmount(
   BuildContext context, {
   required String title,
   String unit = '',
-}) => showDialog<double>(
-  context: context,
-  builder: (_) => _AmountDialog(title: title, unit: unit),
+}) => showAppSheet<double>(
+  context,
+  (_) => _AmountSheet(title: title, unit: unit),
 );
 
-class _AmountDialog extends StatefulWidget {
-  const _AmountDialog({required this.title, required this.unit});
+class _AmountSheet extends StatefulWidget {
+  const _AmountSheet({required this.title, required this.unit});
 
   final String title;
   final String unit;
 
   @override
-  State<_AmountDialog> createState() => _AmountDialogState();
+  State<_AmountSheet> createState() => _AmountSheetState();
 }
 
-class _AmountDialogState extends State<_AmountDialog> {
+class _AmountSheetState extends State<_AmountSheet> {
   final _field = TextEditingController();
 
   @override
@@ -120,57 +121,163 @@ class _AmountDialogState extends State<_AmountDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: TextField(
-      key: const Key('amount-field'),
-      controller: _field,
-      autofocus: true,
-      keyboardType: const TextInputType.numberWithOptions(
-        signed: true,
-        decimal: true,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(widget.title, style: context.texts.titleLarge),
+      const SizedBox(height: Gap.m),
+      TextField(
+        key: const Key('amount-field'),
+        controller: _field,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(
+          signed: true,
+          decimal: true,
+        ),
+        decoration: InputDecoration(
+          labelText: widget.unit.isEmpty ? 'Amount' : 'Amount (${widget.unit})',
+          helperText: 'Use a minus sign to correct a mistake',
+          helperMaxLines: 2,
+        ),
+        onSubmitted: (_) => _save(),
       ),
-      decoration: InputDecoration(
-        labelText: widget.unit.isEmpty ? 'Amount' : 'Amount (${widget.unit})',
-        helperText: 'Use a minus sign to correct a mistake',
-        helperMaxLines: 2,
-      ),
-      onSubmitted: (_) => _save(),
-    ),
-    actions: [
+      const SizedBox(height: Gap.m),
+      PrimaryButton(label: 'Add', onPressed: _save),
       TextButton(
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
-      TextButton(onPressed: _save, child: const Text('Add')),
     ],
   );
 }
+
+class SheetAction {
+  const SheetAction(
+    this.value,
+    this.icon,
+    this.label, {
+    this.destructive = false,
+  });
+
+  final String value;
+  final IconData icon;
+  final String label;
+  final bool destructive;
+}
+
+Future<String?> showActionSheet(
+  BuildContext context, {
+  required String title,
+  required List<SheetAction> actions,
+}) => showAppSheet<String>(
+  context,
+  (sheet) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(title, style: sheet.texts.titleLarge),
+      const SizedBox(height: Gap.s),
+      for (final action in actions)
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: Gap.s),
+          leading: Icon(
+            action.icon,
+            color: action.destructive
+                ? sheet.colors.danger
+                : sheet.colors.primary,
+          ),
+          title: Text(
+            action.label,
+            style: action.destructive
+                ? sheet.texts.titleSmall?.copyWith(color: sheet.colors.danger)
+                : null,
+          ),
+          onTap: () => Navigator.pop(sheet, action.value),
+        ),
+    ],
+  ),
+);
 
 Future<bool> confirm(
   BuildContext context, {
   required String title,
   required String message,
   required String action,
+  String cancelLabel = 'Cancel',
 }) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
+    await showAppSheet<bool>(
+      context,
+      (sheet) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: sheet.texts.titleLarge),
+          const SizedBox(height: Gap.s),
+          Text(message, style: sheet.texts.bodyMedium),
+          const SizedBox(height: Gap.l),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: sheet.colors.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(sheet, true),
+            child: Text(action),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: Text(action, style: TextStyle(color: dialog.colors.danger)),
+            onPressed: () => Navigator.pop(sheet, false),
+            child: Text(cancelLabel),
           ),
         ],
       ),
     ) ??
     false;
+
+/// Time selection stays in the same sheet pattern as every other editor.
+Future<TimeOfDay?> pickTime(
+  BuildContext context, {
+  required TimeOfDay initialTime,
+}) {
+  var picked = initialTime;
+  return showAppSheet<TimeOfDay>(
+    context,
+    (sheet) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Choose a time', style: sheet.texts.titleLarge),
+        const SizedBox(height: Gap.s),
+        SizedBox(
+          height: 190,
+          child: CupertinoTheme(
+            data: CupertinoThemeData(
+              brightness: Theme.of(sheet).brightness,
+              primaryColor: sheet.colors.primary,
+            ),
+            child: CupertinoDatePicker(
+              mode: CupertinoDatePickerMode.time,
+              initialDateTime: DateTime(
+                2000,
+                1,
+                1,
+                initialTime.hour,
+                initialTime.minute,
+              ),
+              use24hFormat: true,
+              onDateTimeChanged: (date) =>
+                  picked = TimeOfDay.fromDateTime(date),
+            ),
+          ),
+        ),
+        const SizedBox(height: Gap.m),
+        PrimaryButton(
+          label: 'Use this time',
+          onPressed: () => Navigator.pop(sheet, picked),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(sheet),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+}
 
 /// Runs an AI request and turns every way it can fail into something the user
 /// can act on. Returns null when there is nothing to show.

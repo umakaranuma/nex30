@@ -74,8 +74,8 @@ class _ActionEditorState extends State<_ActionEditor> {
 
   Future<void> _pickTime() async {
     final parts = (_reminder ?? '09:00').split(':');
-    final time = await showTimePicker(
-      context: context,
+    final time = await pickTime(
+      context,
       initialTime: TimeOfDay(
         hour: int.parse(parts[0]),
         minute: int.parse(parts[1]),
@@ -145,6 +145,17 @@ class _ActionEditorState extends State<_ActionEditor> {
         monthly: _monthly && _weekdays.isNotEmpty,
       ),
     );
+  }
+
+  Future<void> _discard() async {
+    final discard = await confirm(
+      context,
+      title: 'Discard this action?',
+      message: 'Any changes you made here will be lost.',
+      action: 'Discard changes',
+      cancelLabel: 'Keep editing',
+    );
+    if (discard && mounted) Navigator.pop(context);
   }
 
   @override
@@ -277,6 +288,7 @@ class _ActionEditorState extends State<_ActionEditor> {
           ),
           const SizedBox(height: Gap.s),
           PrimaryButton(label: 'Save', onPressed: _save),
+          TextButton(onPressed: _discard, child: const Text('Discard')),
         ],
       ),
     );

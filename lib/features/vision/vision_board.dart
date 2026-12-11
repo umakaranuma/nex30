@@ -183,7 +183,7 @@ class BadgeChip extends StatelessWidget {
     final (background, ink) = badge.quiet
         ? (c.card, c.text)
         : badge.behind
-        ? (c.warning, const Color(0xFF1C1200))
+        ? (c.primary, c.onPrimary)
         : (c.primary, c.onPrimary);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

@@ -164,9 +164,30 @@ class GoalDetailScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         actions: [
-          PopupMenuButton<String>(
+          IconButton(
             tooltip: 'Resolution options',
-            onSelected: (choice) async {
+            icon: const Icon(Icons.more_vert),
+            onPressed: () async {
+              final choice = await showActionSheet(
+                context,
+                title: goal.title,
+                actions: [
+                  if (goal.status == GoalStatus.active ||
+                      goal.status == GoalStatus.paused)
+                    const SheetAction(
+                      'finish',
+                      Icons.emoji_events_outlined,
+                      'Mark finished',
+                    ),
+                  const SheetAction(
+                    'delete',
+                    Icons.delete_outline,
+                    'Delete',
+                    destructive: true,
+                  ),
+                ],
+              );
+              if (choice == null || !context.mounted) return;
               switch (choice) {
                 case 'finish':
                   await controller.setStatus(goal, GoalStatus.done);
@@ -182,15 +203,6 @@ class GoalDetailScreen extends ConsumerWidget {
                   await controller.deleteGoal(goal);
               }
             },
-            itemBuilder: (_) => [
-              if (goal.status == GoalStatus.active ||
-                  goal.status == GoalStatus.paused)
-                const PopupMenuItem(
-                  value: 'finish',
-                  child: Text('Mark finished'),
-                ),
-              const PopupMenuItem(value: 'delete', child: Text('Delete')),
-            ],
           ),
         ],
       ),
@@ -203,7 +215,7 @@ class GoalDetailScreen extends ConsumerWidget {
                 ExcludeSemantics(
                   child: IconTile(
                     goalIcon(goal),
-                    color: areaColor(context.colors, goal.area),
+                    color: goalTint(context, goal),
                     size: 52,
                   ),
                 ),
@@ -230,7 +242,7 @@ class GoalDetailScreen extends ConsumerWidget {
                     return;
                   }
                   context.pushReplacement(
-                    '/setup',
+                    '/plan',
                     extra: [SetupRequest(resolutionFor(goal), goalId: goal.id)],
                   );
                 },
@@ -441,10 +453,25 @@ class GoalDetailScreen extends ConsumerWidget {
     Goal goal,
     GoalAction a,
     WidgetRef ref,
-  ) => PopupMenuButton<String>(
+  ) => IconButton(
     tooltip: 'Options for ${a.title}',
     icon: Icon(Icons.more_vert, color: context.colors.textMuted),
-    onSelected: (choice) async {
+    onPressed: () async {
+      final choice = await showActionSheet(
+        context,
+        title: a.title,
+        actions: const [
+          SheetAction('edit', Icons.edit_outlined, 'Edit'),
+          SheetAction('easier', Icons.spa_outlined, 'Make this easier'),
+          SheetAction(
+            'delete',
+            Icons.delete_outline,
+            'Delete',
+            destructive: true,
+          ),
+        ],
+      );
+      if (choice == null || !context.mounted) return;
       switch (choice) {
         case 'edit':
           await _edit(context, ref, goal, a);
@@ -460,11 +487,6 @@ class GoalDetailScreen extends ConsumerWidget {
           if (yes) await controller.deleteAction(a);
       }
     },
-    itemBuilder: (_) => const [
-      PopupMenuItem(value: 'edit', child: Text('Edit')),
-      PopupMenuItem(value: 'easier', child: Text('Make this easier')),
-      PopupMenuItem(value: 'delete', child: Text('Delete')),
-    ],
   );
 
   /// A task is finished by any day's record, so unticking clears them all.
@@ -585,10 +607,28 @@ class _HistoryRow extends ConsumerWidget {
           logSummary(action, log, goal.kind),
         ].join(' · '),
       ),
-      trailing: PopupMenuButton<String>(
+      trailing: IconButton(
         tooltip: 'Correct $label',
         icon: Icon(Icons.edit_outlined, size: 20, color: c.textMuted),
-        onSelected: (choice) async {
+        onPressed: () async {
+          final choice = await showActionSheet(
+            context,
+            title: 'Correct $label',
+            actions: [
+              if (!target)
+                const SheetAction(
+                  'done',
+                  Icons.check_circle_outline,
+                  'I did it',
+                ),
+              if (!target)
+                const SheetAction('small', Icons.compress, 'Small step'),
+              if (action.type == TrackingType.targetNumber)
+                const SheetAction('amount', Icons.add, 'Add amount'),
+              const SheetAction('clear', Icons.undo, 'Clear'),
+            ],
+          );
+          if (choice == null || !context.mounted) return;
           switch (choice) {
             case 'done':
               if (!(log?.isDone ?? false)) {
@@ -610,15 +650,6 @@ class _HistoryRow extends ConsumerWidget {
               await controller.clear(action, date: date);
           }
         },
-        itemBuilder: (_) => [
-          if (!target)
-            const PopupMenuItem(value: 'done', child: Text('I did it')),
-          if (!target)
-            const PopupMenuItem(value: 'small', child: Text('Small step')),
-          if (action.type == TrackingType.targetNumber)
-            const PopupMenuItem(value: 'amount', child: Text('Add amount')),
-          const PopupMenuItem(value: 'clear', child: Text('Clear')),
-        ],
       ),
     );
   }

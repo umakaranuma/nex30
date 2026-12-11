@@ -8,7 +8,7 @@ import '../../domain/sprint.dart';
 Color markColor(AppColors c, DayMark mark) => switch (mark) {
   DayMark.completed => c.primary,
   DayMark.recovered => c.warning,
-  DayMark.missed => c.danger.withValues(alpha: 0.45),
+  DayMark.missed => c.textMuted.withValues(alpha: 0.45),
   DayMark.pending => c.primary.withValues(alpha: 0.25),
   DayMark.rest || DayMark.upcoming => c.border,
 };

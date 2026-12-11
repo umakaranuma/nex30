@@ -14,6 +14,7 @@ import '../goals/adjust_sheet.dart';
 import '../review/review_screen.dart';
 import 'action_card.dart';
 import 'daily_progress.dart';
+import 'goal_strip.dart';
 import 'limit_card.dart';
 import 'today_sheets.dart';
 
@@ -32,14 +33,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final data = ref.watch(appProvider);
 
     return Scaffold(
-      floatingActionButton: data.goals.isEmpty
-          ? null
-          : FloatingActionButton(
-              heroTag: 'add-from-today',
-              tooltip: 'Add a resolution',
-              onPressed: () => context.push('/add'),
-              child: const Icon(Icons.add),
-            ),
       body: SafeArea(
         child: Column(
           children: [
@@ -64,7 +57,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                             Gap.m,
                             Gap.s,
                             Gap.m,
-                            96,
+                            Gap.l,
                           ),
                           children: _todayView(data),
                         ),
@@ -108,6 +101,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     ];
 
     return [
+      if (data.activeGoals.isNotEmpty) ...[
+        GoalStrip(items: items),
+        const SizedBox(height: Gap.card),
+      ],
       DailyProgress(items: items),
       const SizedBox(height: Gap.card),
       ..._welcomeBack(data, planner, items),

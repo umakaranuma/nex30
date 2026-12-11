@@ -151,7 +151,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                     ExcludeSemantics(
                       child: IconTile(
                         goalIcon(g),
-                        color: areaColor(context.colors, g.area),
+                        color: goalTint(context, g),
                         size: 36,
                       ),
                     ),

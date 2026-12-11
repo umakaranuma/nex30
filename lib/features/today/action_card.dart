@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/labels.dart';
+import '../../core/widgets/option_icons.dart';
 import '../../core/widgets/pickers.dart';
 import '../../core/widgets/ui.dart';
 import '../../domain/schedule.dart';
@@ -69,15 +70,21 @@ class _ActionCardState extends ConsumerState<ActionCard> {
       ?log?.note,
     ].join(' · ');
 
+    // A small counter needs a line of its own; one button sits beside.
+    final counter =
+        action.type == TrackingType.targetNumber &&
+        !_addsAmount(item) &&
+        action.target <= 20;
+    final controls = _Controls(item: item);
+    final (icon, _) = actionArt(
+      action.title,
+      item.goal.resolution,
+      item.goal.title,
+      item.goal.area,
+    );
     final header = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ExcludeSemantics(
-          child: IconTile(
-            goalIcon(item.goal),
-            color: areaColor(context.colors, item.goal.area),
-          ),
-        ),
+        ExcludeSemantics(child: IconTile(icon, color: context.colors.primary)),
         const SizedBox(width: Gap.card),
         Expanded(
           child: Column(
@@ -86,8 +93,8 @@ class _ActionCardState extends ConsumerState<ActionCard> {
               Text(action.title, style: context.texts.titleSmall),
               Text(
                 [
-                  item.goal.title,
                   if (action.minutes != null) '${action.minutes} min',
+                  _progressLine(data, item),
                 ].join(' · '),
                 style: context.texts.bodySmall,
               ),
@@ -101,33 +108,24 @@ class _ActionCardState extends ConsumerState<ActionCard> {
             ],
           ),
         ),
+        if (!counter) ...[const SizedBox(width: Gap.s), controls],
         _menu(context),
       ],
     );
-    final progress = Row(
-      children: [
-        Icon(Icons.repeat, size: 15, color: context.colors.textMuted),
-        const SizedBox(width: Gap.xs),
-        Expanded(
-          child: Text(
-            _progressLine(data, item),
-            style: context.texts.bodySmall,
-          ),
-        ),
-      ],
-    );
-    final controls = _Controls(item: item);
 
     return AppCard(
-      padding: const EdgeInsets.all(Gap.m),
+      padding: const EdgeInsets.fromLTRB(Gap.card, Gap.card, Gap.xs, Gap.card),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           header,
-          const SizedBox(height: Gap.card),
-          progress,
-          const SizedBox(height: Gap.card),
-          Align(alignment: Alignment.centerRight, child: controls),
+          if (counter) ...[
+            const SizedBox(height: Gap.s),
+            Padding(
+              padding: const EdgeInsets.only(right: Gap.s),
+              child: Align(alignment: Alignment.centerRight, child: controls),
+            ),
+          ],
           if (steps) ...[
             const Divider(height: Gap.l),
             InkWell(
@@ -171,11 +169,41 @@ class _ActionCardState extends ConsumerState<ActionCard> {
   Widget _menu(BuildContext context) {
     final item = widget.item;
     final action = item.action;
-    return PopupMenuButton<String>(
+    return IconButton(
       tooltip: 'More for ${action.title}',
       icon: Icon(Icons.more_vert, color: context.colors.textMuted),
       padding: EdgeInsets.zero,
-      onSelected: (choice) async {
+      onPressed: () async {
+        final choice = await showActionSheet(
+          context,
+          title: action.title,
+          actions: [
+            if (action.type == TrackingType.duration)
+              const SheetAction(
+                'done',
+                Icons.check_circle_outline,
+                'Mark done',
+              ),
+            if (!_addsAmount(item))
+              const SheetAction('smaller', Icons.compress, 'Make it smaller'),
+            const SheetAction(
+              'note',
+              Icons.sticky_note_2_outlined,
+              'Add a note',
+            ),
+            if (!(item.log?.hasEffort ?? false))
+              const SheetAction('move', Icons.event_repeat, 'Move'),
+            const SheetAction('skip', Icons.skip_next_outlined, 'Skip today'),
+            const SheetAction('easier', Icons.spa_outlined, 'Make this easier'),
+            const SheetAction('open', Icons.open_in_new, 'Open resolution'),
+            const SheetAction(
+              'pause',
+              Icons.pause_circle_outline,
+              'Pause resolution',
+            ),
+          ],
+        );
+        if (choice == null || !context.mounted) return;
         final app = ref.read(appProvider.notifier);
         switch (choice) {
           case 'done':
@@ -207,19 +235,6 @@ class _ActionCardState extends ConsumerState<ActionCard> {
             }
         }
       },
-      itemBuilder: (_) => [
-        if (action.type == TrackingType.duration)
-          const PopupMenuItem(value: 'done', child: Text('Mark done')),
-        if (!_addsAmount(item))
-          const PopupMenuItem(value: 'smaller', child: Text('Make it smaller')),
-        const PopupMenuItem(value: 'note', child: Text('Add a note')),
-        if (!(item.log?.hasEffort ?? false))
-          const PopupMenuItem(value: 'move', child: Text('Move')),
-        const PopupMenuItem(value: 'skip', child: Text('Skip today')),
-        const PopupMenuItem(value: 'easier', child: Text('Make this easier')),
-        const PopupMenuItem(value: 'open', child: Text('Open resolution')),
-        const PopupMenuItem(value: 'pause', child: Text('Pause resolution')),
-      ],
     );
   }
 }
@@ -301,64 +316,60 @@ class _ControlsState extends ConsumerState<_Controls> {
     final a = item.action;
     final started = ref.watch(appProvider.select((d) => d.timers[a.id]));
 
-    final addButton = Tooltip(
-      message: 'Add amount: ${a.title}',
-      child: FilledButton.tonalIcon(
-        onPressed: _add,
-        icon: const Icon(Icons.add),
-        label: const Text('Add amount'),
-      ),
-    );
-    if (_addsAmount(item)) return addButton;
-    if (a.type == TrackingType.duration) {
-      return Wrap(
-        alignment: WrapAlignment.end,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: Gap.s,
-        runSpacing: Gap.s,
-        children: [
-          ValueBox(_clock(started)),
-          Tooltip(
-            message: started == null ? 'Start ${a.title}' : 'Stop ${a.title}',
-            child: FilledButton.icon(
-              onPressed: _timer,
-              icon: Icon(started == null ? Icons.play_arrow : Icons.stop),
-              label: Text(started == null ? 'Start timer' : 'Stop timer'),
-            ),
+    Widget round(String tooltip, IconData icon, VoidCallback onPressed) =>
+        IconButton.filledTonal(
+          tooltip: tooltip,
+          iconSize: 26,
+          style: IconButton.styleFrom(
+            minimumSize: const Size.square(48),
+            foregroundColor: context.colors.primary,
+            backgroundColor: context.colors.primary.withValues(alpha: 0.14),
           ),
+          onPressed: onPressed,
+          icon: Icon(icon),
+        );
+
+    if (_addsAmount(item)) {
+      return round('Add amount: ${a.title}', Icons.add, _add);
+    }
+    if (a.type == TrackingType.duration) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          round(
+            started == null ? 'Start ${a.title}' : 'Stop ${a.title}',
+            started == null ? Icons.play_arrow : Icons.stop,
+            _timer,
+          ),
+          Text(_clock(started), style: context.texts.labelMedium),
         ],
       );
     }
-    final done = Tooltip(
-      message: item.goal.kind == GoalKind.project
+    final done = round(
+      item.goal.kind == GoalKind.project
           ? 'Complete task: ${a.title}'
           : 'Done: ${a.title}',
-      child: FilledButton.icon(
-        onPressed: _done,
-        icon: const Icon(Icons.check),
-        label: Text(
-          item.goal.kind == GoalKind.project ? 'Complete task' : 'Mark done',
-        ),
-      ),
+      Icons.check,
+      _done,
     );
     if (a.type != TrackingType.targetNumber) return done;
     final value = item.log?.value ?? 0;
+    // Counting up by ones only makes sense for small numbers.
+    if (a.target > 20) {
+      return round('Add amount: ${a.title}', Icons.add, _add);
+    }
     return Wrap(
       alignment: WrapAlignment.end,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: Gap.s,
       runSpacing: Gap.s,
       children: [
-        // Counting up by ones only makes sense for small numbers.
-        if (a.target > 20)
-          addButton
-        else
-          CountStepper(
-            label: '${formatAmount(value)} / ${formatAmount(a.target)}',
-            name: a.title,
-            onLess: value > 0 ? () => _step(-1) : null,
-            onMore: () => _step(1),
-          ),
+        CountStepper(
+          label: '${formatAmount(value)} / ${formatAmount(a.target)}',
+          name: a.title,
+          onLess: value > 0 ? () => _step(-1) : null,
+          onMore: () => _step(1),
+        ),
         done,
       ],
     );

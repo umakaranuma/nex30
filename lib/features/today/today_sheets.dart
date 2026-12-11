@@ -9,6 +9,7 @@ import '../../core/widgets/ui.dart';
 import '../../domain/schedule.dart';
 import '../../state/app_controller.dart';
 import '../goals/adjust_sheet.dart';
+import '../../core/widgets/options.dart';
 
 /// The busy-day version of an action.
 Future<void> showSmallerStep(BuildContext context, DayItem item) async {
@@ -120,6 +121,7 @@ Future<void> showMoveSheet(
         else
           for (final day in days)
             ListTile(
+              leading: const Icon(Icons.calendar_today_outlined),
               title: Text(dayLabel(day, data.today)),
               onTap: () => Navigator.pop(sheet, day),
             ),
@@ -185,6 +187,8 @@ class _SkipSheetState extends State<_SkipSheet> {
         children: [
           for (final r in _reasons)
             ChoiceChip(
+              avatar: optionAvatar(r),
+              showCheckmark: false,
               label: Text(r),
               selected: _picked == r,
               onSelected: (on) => setState(() => _picked = on ? r : null),

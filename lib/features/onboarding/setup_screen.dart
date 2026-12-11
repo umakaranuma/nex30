@@ -1,14 +1,14 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/labels.dart';
+import '../../core/widgets/options.dart';
 import '../../core/widgets/pickers.dart';
 import '../../core/widgets/ui.dart';
 import '../../domain/catalog.dart';
+import '../../domain/plan_draft.dart';
 import '../../models/models.dart';
 import '../../services/ai.dart';
 import '../../services/goal_builder.dart';
@@ -22,15 +22,15 @@ class SetupRequest {
     this.resolution, {
     this.goalId,
     this.fromOnboarding = false,
-    this.minutes,
+    this.answers = const {},
   });
 
   final Resolution resolution;
   final String? goalId;
   final bool fromOnboarding;
 
-  /// Daily time chosen for this one, if they said.
-  final int? minutes;
+  /// What was already answered, so it is not asked twice.
+  final Answers answers;
 }
 
 /// A resolution kept for another time, without a plan.
@@ -57,19 +57,18 @@ class _Choice {
   final List<String> replacements;
 }
 
-/// For each resolution: its own few questions, then a plan the person puts
-/// together from suggestions. Nothing is saved until "Start this plan".
+/// Optional fine-tuning of one plan: its own few questions, then the steps.
+/// Pops with the plan; nothing is saved here.
 class SetupScreen extends ConsumerStatefulWidget {
-  const SetupScreen({super.key, required this.requests});
+  const SetupScreen({super.key, required this.request});
 
-  final List<SetupRequest> requests;
+  final SetupRequest request;
 
   @override
   ConsumerState<SetupScreen> createState() => _SetupScreenState();
 }
 
 class _SetupScreenState extends ConsumerState<SetupScreen> {
-  int _index = 0;
   bool _planning = false;
   bool _busy = false;
 
@@ -82,13 +81,13 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   var _stepActions = <_Choice>[];
   var _choices = <_Choice>[];
 
-  SetupRequest get _request => widget.requests[_index];
-  Resolution get _resolution => _request.resolution;
+  Resolution get _resolution => widget.request.resolution;
 
   @override
   void initState() {
     super.initState();
     _seedCustomAnswers();
+    _seedGivenAnswers();
     // Nothing to ask: go straight to the plan.
     if (_resolution.questions.isEmpty) _buildPlan();
   }
@@ -98,6 +97,18 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     _answers['mode'] = {guessKind(_resolution.title).label};
     if (_resolution.area != LifeArea.other) {
       _answers['area'] = {_resolution.area.label};
+    }
+  }
+
+  void _seedGivenAnswers() {
+    for (final q in _resolution.questions) {
+      final given = widget.request.answers[q.id];
+      if (given == null) continue;
+      if (q.kind == Ask.text || q.kind == Ask.number) {
+        _field(q.id).text = given;
+      } else {
+        _answers[q.id] = given.split(', ').toSet();
+      }
     }
   }
 
@@ -144,7 +155,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     _choices = [
       for (final s in offer.suggested)
         _Choice(
-          _fit(s.action, data.about),
+          fitAction(s.action, data.about),
           on: s.on,
           choose: s.choose,
           replacements: s.replacements,
@@ -159,31 +170,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     final about = ref.read(appProvider).about;
     _stepActions = [
       for (final a in step?.actions ?? const <ActionDraft>[])
-        _Choice(_fit(a, about)),
+        _Choice(fitAction(a, about)),
     ];
-  }
-
-  /// A suggestion shaped by what they told us about their time and what gets
-  /// in the way. Everything stays editable.
-  ActionDraft _fit(ActionDraft draft, AboutMe about) {
-    var limit = _request.minutes ?? about.minutes;
-    if (about.busy) limit = math.min(limit ?? 15, 15);
-    var next = draft;
-    final minutes = next.minutes;
-    if (limit != null && minutes != null && minutes > limit) {
-      next = next.copyWith(minutes: limit);
-    }
-    if (about.lowEnergy) {
-      // The smallest version, for a day with nothing left.
-      next = next.copyWith(
-        smallTitle: next.smallTitle ?? 'Do two minutes of it',
-        smallMinutes: math.min(next.smallMinutes ?? 2, 2),
-      );
-    }
-    if (about.forgets && next.reminderTime == null) {
-      next = next.copyWith(reminderTime: '08:00');
-    }
-    return next;
   }
 
   // -------------------------------------------------------- quick setup ----
@@ -256,8 +244,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   );
 
   Future<void> _remindCustom() async {
-    final time = await showTimePicker(
-      context: context,
+    final time = await pickTime(
+      context,
       initialTime: const TimeOfDay(hour: 9, minute: 0),
     );
     if (time != null && mounted) _remind(clockText(time));
@@ -274,7 +262,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       case TrackingType.yesNo:
         break;
       case TrackingType.duration:
-        minutes ??= _request.minutes ?? 10;
+        minutes ??= ref.read(appProvider).about.minutes ?? 10;
         target = minutes.toDouble();
       case TrackingType.targetNumber:
         final n = await askAmount(context, title: 'Daily number', unit: '');
@@ -314,57 +302,48 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   List<Widget> _quickSetup() {
     final first = _chosen.first.draft;
-    Widget group(String title, List<Widget> chips) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionTitle(title),
-        Wrap(spacing: Gap.s, runSpacing: 0, children: chips),
-      ],
-    );
-    Widget choice(String label, bool selected, VoidCallback onTap) =>
-        ChoiceChip(
-          label: Text(label),
-          selected: selected,
-          onSelected: (_) => onTap(),
-        );
     final days = first.weekdays.join(',');
+    List<Widget> group(String title, Map<String, (bool, VoidCallback)> tiles) =>
+        [
+          SectionTitle(title),
+          OptionGrid(
+            options: [...tiles.keys],
+            selected: (label) => tiles[label]!.$1,
+            onTap: (label) => tiles[label]!.$2(),
+          ),
+        ];
     return [
-      group('How will you measure it?', [
+      ...group('How will you measure it?', {
         for (final (type, label) in const [
           (TrackingType.yesNo, 'Done or not'),
           (TrackingType.targetNumber, 'A number'),
           (TrackingType.duration, 'A timer'),
           (TrackingType.subTasks, 'Steps'),
         ])
-          choice(label, first.type == type, () => _measure(type)),
-      ]),
-      group('Which days?', [
-        choice(
-          'Every day',
+          label: (first.type == type, () => _measure(type)),
+      }),
+      ...group('Which days?', {
+        'Every day': (
           days.isEmpty && first.perWeek >= 7,
           () => _setDays(const [], 7),
         ),
-        choice(
-          'Weekdays',
+        'Weekdays': (
           days == '1,2,3,4,5',
           () => _setDays(const [1, 2, 3, 4, 5], 5),
         ),
-        ActionChip(label: const Text('Pick days'), onPressed: _pickDays),
-        ActionChip(
-          label: const Text('Times a week'),
-          onPressed: _pickTimesAWeek,
-        ),
-      ]),
-      group('When should we remind you?', [
+        'Pick days': (false, _pickDays),
+        'Times a week': (false, _pickTimesAWeek),
+      }),
+      ...group('When should we remind you?', {
         for (final (label, time) in const [
           ('Morning 8:00', '08:00'),
           ('Afternoon 1:00', '13:00'),
           ('Evening 8:30', '20:30'),
         ])
-          choice(label, first.reminderTime == time, () => _remind(time)),
-        ActionChip(label: const Text('Custom'), onPressed: _remindCustom),
-        choice('No reminder', first.reminderTime == null, () => _remind(null)),
-      ]),
+          label: (first.reminderTime == time, () => _remind(time)),
+        'Custom': (false, _remindCustom),
+        'No reminder': (first.reminderTime == null, () => _remind(null)),
+      }),
     ];
   }
 
@@ -377,57 +356,12 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     ];
   }
 
-  Future<void> _advance() async {
-    if (_index + 1 >= widget.requests.length) {
-      // Straight to their day: an account is only asked for when needed.
-      await ref.read(appProvider.notifier).finishOnboarding();
-      if (mounted) context.go('/today');
-      return;
-    }
-    for (final c in _fields.values) {
-      c.dispose();
-    }
-    _fields.clear();
-    _answers.clear();
-    setState(() {
-      _index++;
-      _planning = false;
-      _seedCustomAnswers();
-      if (_resolution.questions.isEmpty) _buildPlan();
-    });
-  }
-
-  Future<void> _notNow() async {
-    if (_request.goalId == null) {
-      await ref.read(appProvider.notifier).saveForLater([
-        savedForLater(_resolution),
-      ]);
-    }
-    if (mounted) await _advance();
-  }
-
-  Future<void> _start() async {
-    setState(() => _busy = true);
-    final actions = [for (final c in _chosen) c.draft];
-    if (actions.any((a) => a.reminderTime != null)) {
-      await ref.read(notificationProvider).requestPermission();
-    }
-    final plan = resolutionPlan(
-      _resolution,
-      _offer!,
-      _replies,
-      actions,
-    ).copyWith(outcome: _outcome);
-    final goal = await ref
-        .read(appProvider.notifier)
-        .createGoal(plan, replaceId: _request.goalId);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (goal == null) {
-      context.push('/paywall');
-    } else {
-      await _advance();
-    }
+  void _use() {
+    context.pop(
+      resolutionPlan(_resolution, _offer!, _replies, [
+        for (final c in _chosen) c.draft,
+      ]).copyWith(outcome: _outcome),
+    );
   }
 
   // ------------------------------------------------------------- changes ----
@@ -465,8 +399,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   Future<void> _pickTime(_Choice c) async {
     final parts = (c.draft.reminderTime ?? '21:00').split(':');
-    final time = await showTimePicker(
-      context: context,
+    final time = await pickTime(
+      context,
       initialTime: TimeOfDay(
         hour: int.parse(parts[0]),
         minute: int.parse(parts[1]),
@@ -574,7 +508,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   @override
   Widget build(BuildContext context) {
     final canGoBack = _planning && _resolution.questions.isNotEmpty;
-    return PopScope(
+    return PopScope<GoalPlan>(
       canPop: !canGoBack,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) setState(() => _planning = false);
@@ -587,20 +521,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                   icon: const Icon(Icons.arrow_back),
                   onPressed: () => setState(() => _planning = false),
                 )
-              : context.canPop()
-              ? const BackButton()
-              : null,
-          title: Text(
-            widget.requests.length > 1
-                ? '${_index + 1} of ${widget.requests.length}'
-                : _planning
-                ? 'Your plan'
-                : 'A few questions',
-          ),
-          actions: [
-            TextButton(onPressed: _notNow, child: const Text('Not now')),
-            const SizedBox(width: Gap.s),
-          ],
+              : const BackButton(),
+          title: Text(_planning ? 'Fine-tune' : 'A few questions'),
         ),
         body: SafeArea(
           child: Column(
@@ -608,7 +530,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
               Expanded(
                 child: PageWidth(
                   child: ListView(
-                    key: ValueKey('$_index-$_planning'),
+                    key: ValueKey(_planning),
                     padding: const EdgeInsets.all(Gap.m),
                     children: _planning ? _plan() : _questions(),
                   ),
@@ -625,7 +547,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                   child: SizedBox(
                     width: double.infinity,
                     child: PrimaryButton(
-                      label: _planning ? 'Start this plan' : 'See my options',
+                      label: _planning ? 'Use this plan' : 'See my options',
                       busy: _busy,
                       onPressed: !_planning
                           ? () {
@@ -634,7 +556,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                             }
                           : _chosen.isEmpty
                           ? null
-                          : _start,
+                          : _use,
                     ),
                   ),
                 ),
@@ -690,21 +612,15 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             maxLength: 100,
             decoration: InputDecoration(hintText: q.hint, counterText: ''),
           ),
-          Ask.one || Ask.many => Wrap(
-            spacing: Gap.s,
-            runSpacing: 0,
-            children: [
-              for (final o in q.options)
-                FilterChip(
-                  label: Text(o),
-                  selected: _answers[q.id]?.contains(o) ?? false,
-                  onSelected: (on) => setState(() {
-                    final set = _answers.putIfAbsent(q.id, () => {});
-                    if (q.kind == Ask.one) set.clear();
-                    on ? set.add(o) : set.remove(o);
-                  }),
-                ),
-            ],
+          Ask.one || Ask.many => OptionGrid(
+            options: q.options,
+            selected: (o) => _answers[q.id]?.contains(o) ?? false,
+            onTap: (o) => setState(() {
+              final set = _answers.putIfAbsent(q.id, () => {});
+              final had = set.contains(o);
+              if (q.kind == Ask.one) set.clear();
+              had ? set.remove(o) : set.add(o);
+            }),
           ),
         },
       ],

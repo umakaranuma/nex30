@@ -15,6 +15,7 @@ import '../../services/ai.dart';
 import '../../state/app_controller.dart';
 import '../goals/adjust_sheet.dart';
 import '../goals/measure_sheet.dart';
+import '../../core/widgets/options.dart';
 
 /// Marks a week as reviewed, so it is not offered again.
 String reviewKey(DateTime today) => 'review:${dateKey(reviewWeek(today))}';
@@ -261,11 +262,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   Widget _goalName(Goal g) => Row(
     children: [
       ExcludeSemantics(
-        child: IconTile(
-          goalIcon(g),
-          color: areaColor(context.colors, g.area),
-          size: 32,
-        ),
+        child: IconTile(goalIcon(g), color: goalTint(context, g), size: 32),
       ),
       const SizedBox(width: Gap.card),
       Expanded(child: Text(g.title, style: context.texts.titleSmall)),
@@ -284,6 +281,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         children: [
           for (final e in _feelings.entries)
             ChoiceChip(
+              avatar: optionAvatar(e.value),
+              showCheckmark: false,
               label: Text(e.value),
               selected: _felt[g.id] == e.key,
               onSelected: (on) =>

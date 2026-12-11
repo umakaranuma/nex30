@@ -9,6 +9,7 @@ import '../../features/goals/goal_detail_screen.dart';
 import '../../features/goals/goals_screen.dart';
 import '../../features/home/home_shell.dart';
 import '../../features/onboarding/add_screen.dart';
+import '../../features/onboarding/plan_screen.dart';
 import '../../features/onboarding/setup_screen.dart';
 import '../../features/onboarding/welcome_screen.dart';
 import '../../features/paywall/paywall_screen.dart';
@@ -38,7 +39,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
       GoRoute(path: '/add', builder: (_, _) => const AddScreen()),
       GoRoute(
-        path: '/setup',
+        path: '/plan',
         redirect: (_, state) {
           final extra = state.extra;
           return extra is List<SetupRequest> && extra.isNotEmpty
@@ -46,7 +47,13 @@ final routerProvider = Provider<GoRouter>((ref) {
               : '/today';
         },
         builder: (_, state) =>
-            SetupScreen(requests: state.extra! as List<SetupRequest>),
+            PlanScreen(requests: state.extra! as List<SetupRequest>),
+      ),
+      GoRoute(
+        path: '/setup',
+        redirect: (_, state) => state.extra is SetupRequest ? null : '/today',
+        builder: (_, state) =>
+            SetupScreen(request: state.extra! as SetupRequest),
       ),
       GoRoute(path: '/review', builder: (_, _) => const ReviewScreen()),
       GoRoute(

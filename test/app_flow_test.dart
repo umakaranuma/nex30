@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex30/app.dart';
 import 'package:nex30/core/database/local_store.dart';
+import 'package:nex30/core/widgets/ui.dart';
 import 'package:nex30/state/app_controller.dart';
 
 import 'support.dart';
@@ -106,31 +107,52 @@ void main() {
       await tap(find.text('Read more'));
       await tap(find.text('Continue'));
       await tap(find.text('Forgetting'));
-      await tap(find.text('20 minutes'));
+      await tap(find.text('20 min'));
       await tap(find.text('Continue'));
       await tap(find.text('Clear bite-size steps'));
-      await tap(find.text('Continue'));
-      expect(find.text('Which would you like to start with?'), findsOneWidget);
-      await tap(find.text('Help me choose'));
-      await clearMessages();
-      await tap(find.text('Plan these'));
+      await tap(find.text('See my plan'));
 
-      // Each resolution asks its own questions and offers its own plan.
+      /// Something on the plan card of one resolution.
+      Future<void> onCard(String title, Finder what) async {
+        await tester.scrollUntilVisible(
+          find.text(title),
+          200,
+          scrollable: find.byType(Scrollable).hitTestable().first,
+        );
+        await tap(
+          find.descendant(
+            of: find.ancestor(
+              of: find.text(title),
+              matching: find.byType(AppCard),
+            ),
+            matching: what,
+          ),
+        );
+      }
+
+      // One screen holds every plan, ready to start as it is.
+      expect(find.text('Your 30-day plan'), findsOneWidget);
+      await tap(find.text('Discard'));
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.text('Discard this plan?'), findsOneWidget);
+      await tap(find.text('Keep editing'));
+      expect(find.text('Your 30-day plan'), findsOneWidget);
       await tap(find.text('About 5 hours'));
-      await tap(find.text('3 hours'));
-      await tap(find.text('See my options'));
-      expect(find.text('Which first step feels manageable?'), findsOneWidget);
-      await tap(find.text('Start this plan'));
+      await onCard('Save money', find.byType(Switch));
 
+      // Fine-tuning is there for those who want it.
+      await onCard('Improve my English', find.text('Fine-tune'));
       await tap(find.text('Some basics'));
       await tap(find.text('3 days'));
       await tap(find.text('See my options'));
+      expect(find.text('Which first step feels manageable?'), findsOneWidget);
       await tap(find.textContaining('Suggest steps'));
       await aiWait();
       await tap(find.text('Speaking'));
       await aiWait();
       await clearMessages();
-      await tap(find.text('Start this plan'));
+      await tap(find.text('Use this plan'));
+      await tap(find.text('Start my 30 days'));
 
       // Straight to the day, with progress and the time budget.
       expect(find.text('MONDAY, 4 JANUARY'), findsOneWidget);
@@ -140,6 +162,7 @@ void main() {
 
       // Busy day: the smaller step is recorded as exactly that.
       await tap(find.byTooltip('More for Phone-free meal'));
+      expect(find.byType(BottomSheet), findsOneWidget);
       await tap(find.text('Make it smaller'));
       await tap(find.text('I did the small step'));
       await toTop();
@@ -152,6 +175,7 @@ void main() {
 
       // A result is logged from its limit card.
       await tap(find.byTooltip('Log screen time'));
+      expect(find.byType(BottomSheet), findsOneWidget);
       await tester.enterText(find.byKey(const Key('amount-field')), '4');
       await tap(find.text('Add'));
       await clearMessages();
@@ -160,11 +184,13 @@ void main() {
       await tap(find.text('Goals'));
       await tap(find.text('Manage my money'));
       await tap(find.text('Make my plan'));
+      await tap(find.text('Fine-tune'));
       await tap(find.text('Save more'));
       await enter(find.byKey(const ValueKey('q-amount')), '50000');
       await enter(find.byKey(const ValueKey('q-currency')), 'LKR');
       await tap(find.text('See my options'));
-      await tap(find.text('Start this plan'));
+      await tap(find.text('Use this plan'));
+      await tap(find.text('Start my 30 days'));
 
       await tap(find.text('Week'));
       expect(find.textContaining('this week.'), findsOneWidget);

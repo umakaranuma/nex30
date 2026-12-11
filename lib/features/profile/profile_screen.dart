@@ -73,8 +73,8 @@ class ProfileScreen extends ConsumerWidget {
   Future<void> _overview(BuildContext context, WidgetRef ref, bool on) async {
     final actions = ref.read(appProvider.notifier);
     if (!on) return actions.setOverviewTime(null);
-    final time = await showTimePicker(
-      context: context,
+    final time = await pickTime(
+      context,
       initialTime: const TimeOfDay(hour: 8, minute: 0),
     );
     if (time == null) return;
@@ -242,13 +242,19 @@ class ProfileScreen extends ConsumerWidget {
                     segments: const [
                       ButtonSegment(
                         value: ThemeMode.system,
+                        icon: Icon(Icons.brightness_auto),
                         label: Text('System'),
                       ),
                       ButtonSegment(
                         value: ThemeMode.light,
+                        icon: Icon(Icons.light_mode),
                         label: Text('Light'),
                       ),
-                      ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        icon: Icon(Icons.dark_mode),
+                        label: Text('Dark'),
+                      ),
                     ],
                     selected: {data.themeMode},
                     onSelectionChanged: (s) => actions.setThemeMode(s.first),

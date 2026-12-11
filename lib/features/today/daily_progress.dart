@@ -58,10 +58,17 @@ class DailyProgress extends ConsumerWidget {
           padding: const EdgeInsets.all(20),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              percent == null ? 'Rest' : '$percent%',
-              style: context.texts.titleLarge,
-            ),
+            child: percent == 100
+                ? Icon(
+                    Icons.emoji_events,
+                    color: c.warning,
+                    size: 40,
+                    semanticLabel: '100%',
+                  )
+                : Text(
+                    percent == null ? 'Rest' : '$percent%',
+                    style: context.texts.titleLarge,
+                  ),
           ),
         ),
       ),

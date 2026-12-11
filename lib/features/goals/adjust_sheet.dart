@@ -10,6 +10,7 @@ import '../../domain/catalog.dart';
 import '../../models/models.dart';
 import '../../services/ai.dart';
 import '../../state/app_controller.dart';
+import '../../core/widgets/options.dart';
 
 /// "Make this easier" or, after a break, "Adjust my plan". Open to everyone at
 /// any time; changing the plan by hand is free.
@@ -176,6 +177,8 @@ class _AdjustSheetState extends ConsumerState<_AdjustSheet> {
         children: [
           for (final r in _reasons)
             ChoiceChip(
+              avatar: optionAvatar(r),
+              showCheckmark: false,
               label: Text(r),
               selected: _reason == r,
               onSelected: (on) => setState(() => _reason = on ? r : null),
