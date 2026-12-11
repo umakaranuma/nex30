@@ -15,9 +15,9 @@ const freeFeatures = [
 
 const proFeatures = [
   'Every chapter and line of all nine books',
-  'Pick a mood on your widget and lock screen: sad, focus or calm',
+  'Pick your mood: sad, focus, calm, anxious or angry',
+  'Mood buttons on your widget and lock screen',
   'A new thought whenever you want, or every 1 or 3 hours',
-  'Thoughts for how you feel, including anxious and angry',
   'Your own collections and Tanglish search',
   '7 more widget designs, Tamil fonts and share styles',
 ];
