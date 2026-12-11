@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'quote.dart';
+
 /// A look for the home screen widget. Android draws the background from the
 /// matching `kural_widget_<id>.xml`; iOS and the text colours come from here.
 class WidgetDesign {
@@ -139,6 +141,7 @@ class WidgetPreview extends StatelessWidget {
     required this.english,
     required this.language,
     this.author = '',
+    this.mood,
     this.fontFamily = 'NotoSansTamil',
     this.compact = false,
   });
@@ -148,6 +151,9 @@ class WidgetPreview extends StatelessWidget {
   final String english;
   final String author;
   final String language;
+
+  /// The mood a Pro reader's widget names beside Nex30.
+  final String? mood;
   final String fontFamily;
 
   /// A thumbnail in the gallery.
@@ -201,7 +207,10 @@ class WidgetPreview extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '✦  Nex30',
+                          mood == null || compact
+                              ? '✦  Nex30'
+                              : '✦  Nex30  ·  ${moodEmoji(mood!)} '
+                                    '${moodLabel(mood!)}',
                           style: TextStyle(
                             fontSize: compact ? 8 : 12,
                             color: look.accent,

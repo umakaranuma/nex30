@@ -135,10 +135,30 @@ class KuralWidgetProvider : AppWidgetProvider() {
         }
         views.setInt(R.id.widget_author, "setBackgroundResource", chip)
         views.setViewVisibility(R.id.widget_moods, if (pro) View.VISIBLE else View.GONE)
-        val moodButtons = listOf(R.id.mood_daily to "daily", R.id.mood_sad to "sad",
-            R.id.mood_focus to "focus", R.id.mood_calm to "calm",
-            R.id.mood_next to ThoughtControls.NEXT)
-        moodButtons.forEachIndexed { i, (viewId, value) ->
+        // On a narrow widget only the emoji fits.
+        fun label(emoji: String, name: String) = if (width in 1..299) emoji else "$emoji\n$name"
+        val ids = listOf(
+            R.id.mood_daily, R.id.mood_sad, R.id.mood_focus,
+            R.id.mood_calm, R.id.mood_anxious, R.id.mood_angry,
+        )
+        val buttons = ids.zip(ThoughtControls.MOODS) { viewId, mood ->
+            Triple(viewId, mood.id, label(mood.emoji, mood.label))
+        } + Triple(R.id.mood_next, ThoughtControls.NEXT, label("🔄", "Next"))
+        // The header names the mood the thought was chosen for.
+        val current = ThoughtControls.MOODS.firstOrNull { it.id == thought.mood }
+        views.setTextViewText(
+            R.id.widget_label,
+            if (pro && current != null) "✦  Nex30  ·  ${current.emoji} ${current.label}" else "✦  Nex30",
+        )
+        // The buttons take room, so the words are given back some of the margin.
+        val density = context.resources.displayMetrics.density
+        fun px(dp: Int) = (dp * density).toInt()
+        views.setViewPadding(
+            R.id.widget_content, px(16), px(if (pro && short) 10 else 14),
+            px(16), px(if (pro) 4 else 12),
+        )
+        buttons.forEachIndexed { i, (viewId, value, text) ->
+            views.setTextViewText(viewId, text)
             views.setViewVisibility(viewId, if (pro) View.VISIBLE else View.GONE)
             val intent = Intent(context, KuralWidgetProvider::class.java).setAction(ThoughtControls.ACTION + value)
             views.setOnClickPendingIntent(viewId, PendingIntent.getBroadcast(context, id * 10 + i,

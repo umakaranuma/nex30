@@ -274,7 +274,9 @@ class _CollectionEditorState extends State<_CollectionEditor> {
           children: [
             for (final value in moods.where((m) => m != 'daily'))
               ChoiceChip(
+                avatar: Text(moodEmoji(value)),
                 label: Text(moodLabel(value)),
+                showCheckmark: false,
                 selected: mood == value,
                 onSelected: (selected) =>
                     setState(() => mood = selected ? value : null),

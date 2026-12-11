@@ -131,6 +131,10 @@ private struct Kolam: Shape {
     }
 }
 
+/// As `moods` in quote.dart.
+private let moods = [("daily", "✨"), ("sad", "😢"), ("focus", "🎯"),
+                     ("calm", "😌"), ("anxious", "😰"), ("angry", "😠")]
+
 @available(iOS 17.0, *)
 struct SelectMoodIntent: AppIntent {
     static var title: LocalizedStringResource = "Choose Nex30 mood"
@@ -139,7 +143,7 @@ struct SelectMoodIntent: AppIntent {
     init(mood: String) { self.mood = mood }
     func perform() async throws -> some IntentResult {
         let prefs = UserDefaults(suiteName: group)
-        if prefs?.bool(forKey: "is_pro") == true && ["daily", "sad", "focus", "calm"].contains(mood) {
+        if prefs?.bool(forKey: "is_pro") == true && moods.contains(where: { $0.0 == mood }) {
             prefs?.set(mood, forKey: "active_mood")
             prefs?.set(mood, forKey: "chosen_mood")
             WidgetCenter.shared.reloadTimelines(ofKind: "KuralWidget")
@@ -212,9 +216,10 @@ struct KuralWidgetView: View {
             Text(entry.author).font(.caption2).lineLimit(1).foregroundStyle(entry.muted)
             if entry.isPro {
                 HStack(spacing: 5) {
-                    ForEach(["daily", "sad", "focus", "calm"], id: \.self) { mood in
+                    ForEach(moods, id: \.0) { mood, emoji in
                         Button(intent: SelectMoodIntent(mood: mood)) {
-                            Text(mood.capitalized).font(.system(size: 9)).padding(5)
+                            Text(emoji).font(.system(size: 13)).padding(4)
+                                .accessibilityLabel(mood.capitalized)
                                 .foregroundStyle(entry.text)
                                 .background(entry.mood == mood ? entry.accent.opacity(0.4) : entry.text.opacity(0.12))
                                 .clipShape(RoundedRectangle(cornerRadius: 7))

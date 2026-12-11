@@ -16,6 +16,8 @@
         <TextView android:id="@+id/lock_sad" style="@style/LockScreenChip" android:text="Sad" />
         <TextView android:id="@+id/lock_focus" style="@style/LockScreenChip" android:text="Focus" />
         <TextView android:id="@+id/lock_calm" style="@style/LockScreenChip" android:text="Calm" />
+        <TextView android:id="@+id/lock_anxious" style="@style/LockScreenChip" android:text="Anxious" />
+        <TextView android:id="@+id/lock_angry" style="@style/LockScreenChip" android:text="Angry" />
         <TextView android:id="@+id/lock_next" style="@style/LockScreenChip" android:text="Next ›" />
     </LinearLayout>
 </LinearLayout>

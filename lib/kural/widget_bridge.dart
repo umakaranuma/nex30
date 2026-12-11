@@ -61,7 +61,7 @@ class KuralWidgetBridge {
     for (final entry in values.entries) {
       await HomeWidget.saveWidgetData(entry.key, entry.value);
     }
-    for (final mood in const ['daily', 'sad', 'focus', 'calm']) {
+    for (final mood in moods) {
       final choices = widgetPool(visibleQuotes, mood, seed: seed);
       await HomeWidget.saveWidgetData(
         'pool_$mood',

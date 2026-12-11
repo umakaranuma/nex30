@@ -13,7 +13,6 @@ import 'plan_card.dart';
 import 'pro_sheet.dart';
 import 'quote.dart';
 import 'quote_actions.dart';
-import 'quote_card.dart';
 import 'saved_screen.dart';
 import 'sheets.dart';
 import 'widget_studio.dart';
@@ -165,11 +164,11 @@ class _Home extends StatefulWidget {
 }
 
 class _HomeState extends State<_Home> {
-  String mood = 'daily';
-
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    // The same mood as on the widget and lock screen.
+    final mood = c.isPro ? c.settings.mood : 'daily';
     final current = c.quoteFor(mood) ?? c.allVisible.first;
     final trending = c
         .browse(mood: mood)
@@ -226,17 +225,17 @@ class _HomeState extends State<_Home> {
             children: [
               for (final value in moods) ...[
                 ChoiceChip(
-                  avatar: Icon(
-                    value != 'daily' && !c.isPro
-                        ? Icons.lock_outline_rounded
-                        : moodIcon(value),
-                    size: 16,
-                    color: value == mood
-                        ? context.colors.accent
-                        : context.colors.muted,
-                  ),
-                  label: Text(moodLabel(value)),
-                  // A tick would sit on top of the mood's icon.
+                  avatar: Text(moodEmoji(value)),
+                  label: value == 'daily' || c.isPro
+                      ? Text(moodLabel(value))
+                      : Row(
+                          children: [
+                            Text(moodLabel(value)),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.lock_outline_rounded, size: 13),
+                          ],
+                        ),
+                  // A tick would sit on top of the emoji.
                   showCheckmark: false,
                   selected: value == mood,
                   onSelected: (_) {
@@ -244,7 +243,9 @@ class _HomeState extends State<_Home> {
                       showPro(context, c);
                       return;
                     }
-                    setState(() => mood = value);
+                    if (c.isPro) {
+                      c.updateSettings(c.settings.copyWith(mood: value));
+                    }
                   },
                 ),
                 const SizedBox(width: 8),

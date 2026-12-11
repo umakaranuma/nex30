@@ -60,6 +60,8 @@ Free readers get one thought a day, changing at their own midnight, in the app, 
 
 There are eight widget designs; Deep glass is free and the others need Pro. Apply `supabase/migrations/20261212000000_widget_designs.sql` before release, or a Pro reader's new design will not be kept in their account. To add a design, change `lib/kural/widget_designs.dart`, add the matching `kural_widget_<id>.xml` and its line in `KuralWidgetProvider.kt`, and extend the database check.
 
+Pro readers choose one of six moods (✨ Daily, 😢 Sad, 🎯 Focus, 😌 Calm, 😰 Anxious, 😠 Angry) on Home, in the Widget Studio, on the widget or on the lock screen card; all four stay in step. Apply `supabase/migrations/20261213000000_widget_moods.sql`, or Anxious and Angry will not be kept in the account.
+
 ## Verification
 
 ```powershell

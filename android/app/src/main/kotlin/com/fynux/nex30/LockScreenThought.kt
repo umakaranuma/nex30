@@ -108,12 +108,15 @@ object LockScreenThought {
             R.id.lock_secondary,
             if (thought.secondary.isEmpty()) View.GONE else View.VISIBLE,
         )
-        val chips = listOf(
-            R.id.lock_daily to "daily", R.id.lock_sad to "sad",
-            R.id.lock_focus to "focus", R.id.lock_calm to "calm",
-            R.id.lock_next to ThoughtControls.NEXT,
+        val ids = listOf(
+            R.id.lock_daily, R.id.lock_sad, R.id.lock_focus,
+            R.id.lock_calm, R.id.lock_anxious, R.id.lock_angry,
         )
-        chips.forEachIndexed { i, (viewId, choice) ->
+        val chips = ids.zip(ThoughtControls.MOODS) { viewId, mood ->
+            Triple(viewId, mood.id, "${mood.emoji}\n${mood.label}")
+        } + Triple(R.id.lock_next, ThoughtControls.NEXT, "🔄\nNext")
+        chips.forEachIndexed { i, (viewId, choice, label) ->
+            views.setTextViewText(viewId, label)
             val tap = Intent(context, LockScreenReceiver::class.java)
                 .setAction(ThoughtControls.ACTION + choice)
             views.setOnClickPendingIntent(

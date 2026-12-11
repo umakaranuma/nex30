@@ -59,6 +59,7 @@ class _WidgetStudioState extends State<WidgetStudio> {
       tamil: quote?.tamil ?? '',
       english: quote?.english ?? '',
       author: quote?.tamilSource ?? '',
+      mood: c.isPro ? settings.mood : null,
       language: settings.language,
       fontFamily: _font(settings.font),
       compact: compact,
@@ -194,12 +195,7 @@ class _WidgetStudioState extends State<WidgetStudio> {
         ),
         _Picker(
           'Mood on widget and lock screen',
-          const {
-            'daily': 'Daily',
-            'sad': 'Sad',
-            'focus': 'Focus',
-            'calm': 'Calm',
-          },
+          {for (final m in moods) m: '${moodEmoji(m)} ${moodLabel(m)}'},
           s.mood,
           (v) => _update(s.copyWith(mood: v)),
           locked: !c.isPro,
@@ -506,7 +502,12 @@ class _Picker extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Flexible(
+              child: Text(
+                title,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
             if (locked)
               Padding(
                 padding: EdgeInsets.only(left: 8),

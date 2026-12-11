@@ -266,6 +266,16 @@ int thoughtSlot(DateTime now, int hours) => hours >= 24
           Duration.millisecondsPerDay
     : now.millisecondsSinceEpoch ~/ (hours * Duration.millisecondsPerHour);
 
+/// Also in ThoughtControls.kt and KuralWidget.swift.
+String moodEmoji(String mood) => switch (mood) {
+  'sad' => '😢',
+  'focus' => '🎯',
+  'calm' => '😌',
+  'anxious' => '😰',
+  'angry' => '😠',
+  _ => '✨',
+};
+
 String moodLabel(String mood) => switch (mood) {
   'sad' => 'Sad',
   'focus' => 'Focus',

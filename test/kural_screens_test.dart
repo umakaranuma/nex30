@@ -516,6 +516,34 @@ void main() {
     expect(find.text(proFeatures.first), findsOneWidget);
   });
 
+  testWidgets('a mood picked on Home is the widget\'s mood too', (
+    tester,
+  ) async {
+    final controller = await open(tester, pro: true);
+    await tapText(tester, 'Calm');
+    expect(controller.settings.mood, 'calm');
+    expect(controller.quoteFor('calm')!.emotions, contains('calm'));
+
+    await tab(tester, 'Widgets');
+    expect(find.text('✦  Nex30  ·  😌 Calm'), findsOneWidget);
+    // The picker is further down the page. Hold on to the page itself, as its
+    // heading leaves it while scrolling.
+    final page = tester.widget(
+      find
+          .ancestor(
+            of: find.text('Widget Studio'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.scrollUntilVisible(
+      find.text('😰 Anxious'),
+      300,
+      scrollable: find.byWidget(page),
+    );
+    expect(find.text('😰 Anxious'), findsOneWidget);
+  });
+
   testWidgets('Pro readers can ask for another thought', (tester) async {
     final controller = await open(tester, pro: true);
     final before = controller.quoteFor('daily')!.id;
