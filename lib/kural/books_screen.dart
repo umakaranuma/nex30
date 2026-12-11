@@ -4,6 +4,7 @@ import 'books.dart';
 import 'chapters_screen.dart';
 import 'kural_controller.dart';
 import 'kural_theme.dart';
+import 'plan_card.dart';
 import 'quote.dart';
 import 'quote_actions.dart';
 
@@ -31,6 +32,7 @@ class BooksScreen extends StatelessWidget {
     listenable: controller,
     builder: (context, _) {
       final quotes = controller.allVisible;
+      final pro = controller.isPro;
       final rows = <Widget>[];
       String? author;
       for (final book in books) {
@@ -63,7 +65,8 @@ class BooksScreen extends StatelessWidget {
               ),
               title: Text(book.tamil, style: _tamil),
               subtitle: Text(
-                '${book.english} · $count ${book.unit}\n${book.about}',
+                '${book.english} · $count ${book.unit}\n'
+                '${pro ? book.about : _freeShare(book, count)}',
                 style: _muted,
               ),
               isThreeLine: true,
@@ -93,6 +96,10 @@ class BooksScreen extends StatelessWidget {
   );
 }
 
+String _freeShare(Book book, int count) => book.hasChapters
+    ? 'First ${book.free} chapters free'
+    : 'First ${book.free} of $count free';
+
 /// One work, read from the first line to the last.
 class BookScreen extends StatelessWidget {
   const BookScreen({super.key, required this.controller, required this.book});
@@ -103,16 +110,22 @@ class BookScreen extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) {
-      final verses = versesOf(controller.allVisible, book);
+      final all = versesOf(controller.allVisible, book);
+      final verses = all.where(controller.canRead).toList();
+      final locked = all.length - verses.length;
       return Scaffold(
         appBar: AppBar(title: Text(book.english)),
         body: ListView.separated(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-          itemCount: verses.length,
+          itemCount: verses.length + (locked > 0 ? 1 : 0),
           separatorBuilder: (_, _) =>
               const Divider(color: KuralColors.line, height: 1),
-          itemBuilder: (context, i) =>
-              VerseRow(quote: verses[i], controller: controller),
+          itemBuilder: (context, i) => i < verses.length
+              ? VerseRow(quote: verses[i], controller: controller)
+              : LockedMore(
+                  controller: controller,
+                  text: '$locked more ${book.unit} are part of Nex30 Pro',
+                ),
         ),
       );
     },

@@ -267,6 +267,44 @@ void main() {
     expect(find.text('Share'), findsOneWidget);
   });
 
+  testWidgets('free readers get the start of a book, Pro all of it', (
+    tester,
+  ) async {
+    final free = await open(tester);
+    final locked = catalog.firstWhere((q) => q.id == 'aathichoodi-031');
+    expect(free.canRead(locked), isFalse);
+    expect(free.browse(query: locked.tamil), isNot(contains(locked)));
+    expect(free.lockedMatches(query: locked.tamil), greaterThan(0));
+
+    await tab(tester, 'Profile');
+    await tapText(tester, 'Books');
+    await tapText(tester, 'திருக்குறள்');
+    await tester.enterText(find.byType(TextField), '21');
+    await tester.pumpAndSettle();
+    final chapter = catalog.firstWhere((q) => q.number == 201);
+    await tapText(tester, chapter.chapterEnglish);
+    expect(find.text('Make every word yours'), findsOneWidget);
+    expect(find.text(chapter.tamil), findsNothing);
+
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tapText(tester, 'ஆத்திசூடி');
+    await tester.scrollUntilVisible(
+      find.text('79 more lines are part of Nex30 Pro'),
+      500,
+    );
+    expect(find.text(locked.tamil), findsNothing);
+  });
+
+  testWidgets('a Pro reader opens every line', (tester) async {
+    final pro = await open(tester, pro: true);
+    final late = catalog.firstWhere((q) => q.id == 'aathichoodi-031');
+    expect(pro.canRead(late), isTrue);
+    expect(pro.lockedMatches(), 0);
+  });
+
   testWidgets('Naaladiyar opens by chapter', (tester) async {
     await open(tester);
     await tab(tester, 'Explore');

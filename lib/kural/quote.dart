@@ -210,30 +210,53 @@ List<Quote> _takingTurns(Iterable<Quote> quotes) {
   ];
 }
 
-/// A stable, encouraging rotation for the free daily widget and home hero.
-List<Quote> dailyWidgetQuotes(List<Quote> visible) {
-  final eligible = visible
-      .where(
+/// One reader's own order through [quotes]: the same each time for them, and
+/// different from another reader's.
+List<Quote> shuffledFor(Iterable<Quote> quotes, String seed) {
+  final list = quotes.toList();
+  final places = {for (final q in list) q.id: _scramble('$seed:${q.id}')};
+  return list..sort((a, b) {
+    final order = places[a.id]!.compareTo(places[b.id]!);
+    return order != 0 ? order : a.id.compareTo(b.id);
+  });
+}
+
+/// FNV-1a with a final mix, so that neighbouring ids land far apart. Unlike
+/// `hashCode`, it gives the same answer after every app update.
+int _scramble(String text) {
+  const mask = 0xffffffff;
+  var hash = 0x811c9dc5;
+  for (final unit in text.codeUnits) {
+    hash = ((hash ^ unit) * 0x01000193) & mask;
+  }
+  hash = ((hash ^ (hash >> 16)) * 0x85ebca6b) & mask;
+  hash = ((hash ^ (hash >> 13)) * 0xc2b2ae35) & mask;
+  return hash ^ (hash >> 16);
+}
+
+/// The encouraging thoughts for the daily widget and home hero.
+List<Quote> dailyWidgetQuotes(List<Quote> visible, {String seed = ''}) =>
+    shuffledFor(
+      visible.where(
         (q) =>
             q.widgetFriendly &&
             (q.emotions.contains('focus') || q.emotions.contains('calm')) &&
             !q.emotions.contains('sad') &&
             !q.emotions.contains('angry'),
-      )
-      .toList();
-  return balancedQuotes(eligible).take(50).toList();
-}
+      ),
+      seed,
+    );
 
-/// The thoughts a widget or lock screen rotates through for one mood. The app
-/// and the native side must index the same list to show the same thought.
-List<Quote> widgetPool(List<Quote> visible, String mood) => mood == 'daily'
-    ? dailyWidgetQuotes(visible)
-    : balancedQuotes(
-        visible
-            .where((q) => q.widgetFriendly && q.emotions.contains(mood))
-            .toList(),
-        kuralsPerOther: 1,
-      ).take(50).toList();
+/// The thoughts a widget or lock screen rotates through for one mood: every one
+/// short enough to fit. The app and the native side must index the same list to
+/// show the same thought.
+List<Quote> widgetPool(List<Quote> visible, String mood, {String seed = ''}) =>
+    mood == 'daily'
+    ? dailyWidgetQuotes(visible, seed: seed)
+    : shuffledFor(
+        visible.where((q) => q.widgetFriendly && q.emotions.contains(mood)),
+        seed,
+      );
 
 /// The rotation step for a thought that changes every [hours]. A daily thought
 /// changes at the reader's own midnight. `KuralThought.kt` and

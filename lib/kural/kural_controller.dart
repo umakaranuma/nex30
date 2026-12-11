@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/revenuecat_service.dart';
+import 'books.dart';
 import 'catalog_store.dart';
 import 'lock_screen.dart';
 import 'quote.dart';
@@ -61,15 +63,41 @@ class KuralController extends ChangeNotifier {
   String? get fullName => _fullName;
   String? get email => client?.auth.currentUser?.email;
   WidgetSettings get settings => _settings;
+  String _seed = '';
   List<MoodCollection> get collections => _collections;
   Set<String> get favoriteIds => _favorites;
   List<Quote> get allVisible =>
       _quotes.where((quote) => !quote.pro || _isPro).toList();
   String get _owner => _userId ?? 'guest';
 
+  /// Made once on each phone, so that two readers do not get the same thought.
+  Future<String> _rotationSeed() async {
+    final saved = await store.setting('rotation_seed');
+    if (saved != null) return saved;
+    final seed = '${Random().nextInt(0x7fffffff)}';
+    await store.setSetting('rotation_seed', seed);
+    return seed;
+  }
+
+  /// Pro reads everything; free readers the start of each book.
+  bool canRead(Quote quote) => isPro || freeToRead(quote);
+
+  /// How many matches of a search a free reader would get with Pro.
+  int lockedMatches({String query = '', String? category}) => isPro
+      ? 0
+      : allVisible
+            .where(
+              (q) =>
+                  !freeToRead(q) &&
+                  (category == null || q.category == category) &&
+                  q.matches(query, tanglish: false),
+            )
+            .length;
+
   Future<void> initialize({bool background = false}) async {
     await store.open();
     _quotes = await store.allQuotes();
+    _seed = await _rotationSeed();
     _settings = WidgetSettings.fromString(
       await store.setting('widget_settings'),
     );
@@ -104,6 +132,8 @@ class KuralController extends ChangeNotifier {
     bool favoritesOnly = false,
   }) {
     final matches = allVisible.where((quote) {
+      // What a reader saved from a daily thought stays theirs to see.
+      if (!favoritesOnly && !canRead(quote)) return false;
       if (category != null && quote.category != category) return false;
       if (mood != 'daily' && !quote.emotions.contains(mood)) return false;
       if (favoritesOnly && !_favorites.contains(quote.id)) return false;
@@ -117,7 +147,11 @@ class KuralController extends ChangeNotifier {
   /// Free readers get one thought a day. Pro readers choose a mood, how often
   /// it changes, and can ask for another at any time.
   Quote? quoteFor(String mood) {
-    final candidates = widgetPool(allVisible, isPro ? mood : 'daily');
+    final candidates = widgetPool(
+      allVisible,
+      isPro ? mood : 'daily',
+      seed: _seed,
+    );
     if (candidates.isEmpty) return null;
     final hours = isPro && mood == _settings.mood
         ? switch (_settings.refreshRate) {
@@ -218,6 +252,7 @@ class KuralController extends ChangeNotifier {
       await widgetBridge.publish(
         active: active,
         visibleQuotes: allVisible,
+        seed: _seed,
         settings: _settings,
         isPro: isPro,
       );

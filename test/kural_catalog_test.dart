@@ -99,6 +99,32 @@ void main() {
     expect(unsuited.widgetFriendly, isFalse);
   });
 
+  test('readers get every fitting line, each in their own order', () async {
+    final raw = await rootBundle.loadString('assets/data/quotes.json');
+    final quotes = (jsonDecode(raw) as List)
+        .map((item) => Quote.fromJson(item as Map<String, dynamic>))
+        .toList();
+    List<String> ids(String seed) => [
+      for (final q in dailyWidgetQuotes(quotes, seed: seed)) q.id,
+    ];
+    final mine = ids('1');
+    expect(mine.length, greaterThan(300));
+    expect(mine.toSet().length, mine.length);
+    expect(ids('1'), mine);
+    final friend = ids('2');
+    expect(friend.toSet(), mine.toSet());
+    // Over a month, two friends almost never see the same thought on one day.
+    expect(
+      [
+        for (var day = 0; day < 30; day++) mine[day] == friend[day],
+      ].where((same) => same).length,
+      lessThan(3),
+    );
+    for (final mood in ['sad', 'focus', 'calm']) {
+      expect(widgetPool(quotes, mood, seed: '1').length, greaterThan(80));
+    }
+  });
+
   test('the daily rotation mixes several books', () async {
     final raw = await rootBundle.loadString('assets/data/quotes.json');
     final quotes = (jsonDecode(raw) as List)

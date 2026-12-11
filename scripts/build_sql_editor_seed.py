@@ -34,7 +34,12 @@ def catalog() -> list[dict]:
         raise ValueError("The bundled Thirukkural must contain numbers 1–1330 exactly once")
     if len(editorial) != 20 or sum(not row["is_pro"] for row in editorial) != 10:
         raise ValueError("Expected 10 free and 10 Pro Nex30 Originals")
-    sourced = build_sourced_quotes()
+    # Without the flag the database stores false, and a sync would then take
+    # these off every widget.
+    sourced = [
+        {**row, "is_widget_friendly": len(row["text_ta"]) <= 110 and len(row["text_en"]) <= 180}
+        for row in build_sourced_quotes()
+    ]
     rows = kurals + editorial + sourced + build_tamil_works()
     if len({row["id"] for row in rows}) != len(rows):
         raise ValueError("Quote IDs must be unique")

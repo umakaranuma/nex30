@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'books.dart';
 import 'kural_controller.dart';
 import 'kural_theme.dart';
+import 'pro_sheet.dart';
 import 'quote.dart';
 import 'quote_actions.dart';
 import 'sheets.dart';
@@ -46,7 +47,12 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.controller,
+    builder: (context, _) => _list(context),
+  );
+
+  Widget _list(BuildContext context) {
     // A String is a book heading; an int is a chapter.
     final rows = <Object>[];
     String? book;
@@ -101,6 +107,7 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
                         );
                       }
                       final first = chapters[row]!.first;
+                      final open = widget.controller.canRead(first);
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: SizedBox(
@@ -115,17 +122,24 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
                           style: const TextStyle(fontFamily: 'NotoSansTamil'),
                         ),
                         subtitle: Text(first.chapterEnglish),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => ChapterScreen(
-                              controller: widget.controller,
-                              number: row,
-                              book: widget.book,
-                            ),
-                          ),
+                        trailing: Icon(
+                          open
+                              ? Icons.chevron_right_rounded
+                              : Icons.lock_outline_rounded,
+                          size: open ? 24 : 18,
                         ),
+                        onTap: () => open
+                            ? Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => ChapterScreen(
+                                    controller: widget.controller,
+                                    number: row,
+                                    book: widget.book,
+                                  ),
+                                ),
+                              )
+                            : showPro(context, widget.controller),
                       );
                     },
                   ),
@@ -147,13 +161,20 @@ class ChapterScreen extends StatelessWidget {
   final int number;
   final Book? book;
 
-  void _open(BuildContext context, int chapter) => Navigator.pushReplacement(
-    context,
-    MaterialPageRoute<void>(
-      builder: (_) =>
-          ChapterScreen(controller: controller, number: chapter, book: book),
-    ),
-  );
+  void _open(BuildContext context, int chapter) {
+    final first = chaptersOf(controller.allVisible, book)[chapter]!.first;
+    if (!controller.canRead(first)) {
+      showPro(context, controller);
+      return;
+    }
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ChapterScreen(controller: controller, number: chapter, book: book),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -193,7 +214,11 @@ class ChapterScreen extends StatelessWidget {
                   TextButton.icon(
                     iconAlignment: IconAlignment.end,
                     onPressed: () => _open(context, number + 1),
-                    icon: const Icon(Icons.chevron_right_rounded),
+                    icon: Icon(
+                      controller.canRead(chapters[number + 1]!.first)
+                          ? Icons.chevron_right_rounded
+                          : Icons.lock_outline_rounded,
+                    ),
                     label: const Text('Next chapter'),
                   ),
               ],

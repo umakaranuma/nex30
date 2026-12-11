@@ -10,6 +10,8 @@ class Book {
     required this.author,
     required this.about,
     this.unit = 'lines',
+    required this.free,
+    this.hasChapters = false,
   });
 
   final String key;
@@ -21,12 +23,24 @@ class Book {
 
   /// What one entry of the book is called.
   final String unit;
+
+  /// How much a free reader can open from the start: chapters in a book that
+  /// has them, otherwise lines or verses.
+  final int free;
+  final bool hasChapters;
+
+  bool freeToRead(Quote quote) {
+    final place = hasChapters ? quote.chapterNumber : quote.verse;
+    return place == null || place <= free;
+  }
 }
 
 /// In the order they are listed, with each author's works together.
 const books = <Book>[
   Book(
     key: 'kural',
+    free: 20,
+    hasChapters: true,
     tamil: 'திருக்குறள்',
     english: 'Thirukkural',
     authorTamil: 'திருவள்ளுவர்',
@@ -36,6 +50,7 @@ const books = <Book>[
   ),
   Book(
     key: 'aathichoodi',
+    free: 30,
     tamil: 'ஆத்திசூடி',
     english: 'Aathichoodi',
     authorTamil: 'ஔவையார்',
@@ -44,6 +59,7 @@ const books = <Book>[
   ),
   Book(
     key: 'konrai',
+    free: 25,
     tamil: 'கொன்றை வேந்தன்',
     english: 'Konrai Vendhan',
     authorTamil: 'ஔவையார்',
@@ -52,6 +68,7 @@ const books = <Book>[
   ),
   Book(
     key: 'moothurai',
+    free: 10,
     tamil: 'மூதுரை',
     english: 'Moothurai',
     authorTamil: 'ஔவையார்',
@@ -61,6 +78,7 @@ const books = <Book>[
   ),
   Book(
     key: 'nalvazhi',
+    free: 10,
     tamil: 'நல்வழி',
     english: 'Nalvazhi',
     authorTamil: 'ஔவையார்',
@@ -70,6 +88,7 @@ const books = <Book>[
   ),
   Book(
     key: 'puthiya',
+    free: 30,
     tamil: 'புதிய ஆத்திசூடி',
     english: 'Pudhiya Aathichoodi',
     authorTamil: 'பாரதியார்',
@@ -78,6 +97,7 @@ const books = <Book>[
   ),
   Book(
     key: 'pappa',
+    free: 8,
     tamil: 'பாப்பா பாட்டு',
     english: 'Pappa Paattu',
     authorTamil: 'பாரதியார்',
@@ -87,6 +107,7 @@ const books = <Book>[
   ),
   Book(
     key: 'achamillai',
+    free: 1,
     tamil: 'அச்சமில்லை',
     english: 'Achamillai',
     authorTamil: 'பாரதியார்',
@@ -96,6 +117,8 @@ const books = <Book>[
   ),
   Book(
     key: 'naaladiyar',
+    free: 5,
+    hasChapters: true,
     tamil: 'நாலடியார்',
     english: 'Naaladiyar',
     authorTamil: 'சமண முனிவர்கள்',
@@ -109,3 +132,9 @@ const books = <Book>[
 List<Quote> versesOf(List<Quote> quotes, Book book) =>
     quotes.where((q) => q.id.startsWith('${book.key}-')).toList()
       ..sort((a, b) => (a.verse ?? 0).compareTo(b.verse ?? 0));
+
+/// True unless the quote sits further into a book than free readers can go.
+/// Quotes outside the books are not limited here.
+bool freeToRead(Quote quote) => books
+    .where((book) => quote.id.startsWith('${book.key}-'))
+    .every((book) => book.freeToRead(quote));

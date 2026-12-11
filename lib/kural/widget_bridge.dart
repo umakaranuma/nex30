@@ -25,6 +25,7 @@ class KuralWidgetBridge {
     required List<Quote> visibleQuotes,
     required WidgetSettings settings,
     required bool isPro,
+    String seed = '',
   }) async {
     if (!supported) return;
     final design = designById(isPro ? settings.theme : 'glass_dark');
@@ -48,7 +49,7 @@ class KuralWidgetBridge {
       await HomeWidget.saveWidgetData(entry.key, entry.value);
     }
     for (final mood in const ['daily', 'sad', 'focus', 'calm']) {
-      final choices = widgetPool(visibleQuotes, mood);
+      final choices = widgetPool(visibleQuotes, mood, seed: seed);
       await HomeWidget.saveWidgetData(
         'pool_$mood',
         jsonEncode([

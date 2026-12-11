@@ -8,18 +8,49 @@ import 'sheets.dart';
 /// What every reader keeps. Do not lock anything listed here.
 const freeFeatures = [
   'A new thought every day on your home and lock screen',
-  'All 1,330 Thirukkural, chapters and search',
+  'The first chapters of every book, and search in them',
   'Save, copy and share what you love',
   'Tamil, English or both',
 ];
 
 const proFeatures = [
+  'Every chapter and line of all nine books',
   'Pick a mood on your widget and lock screen: sad, focus or calm',
   'A new thought whenever you want, or every 1 or 3 hours',
   'Thoughts for how you feel, including anxious and angry',
   'Your own collections and Tanglish search',
   '7 more widget designs, Tamil fonts and share styles',
 ];
+
+/// Stands where the rest of a book, or of a search, would be.
+class LockedMore extends StatelessWidget {
+  const LockedMore({super.key, required this.controller, required this.text});
+  final KuralController controller;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(top: 12),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: KuralColors.surface,
+      border: Border.all(color: KuralColors.line),
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Column(
+      children: [
+        const Icon(Icons.lock_outline_rounded, color: KuralColors.accent),
+        const SizedBox(height: 8),
+        Text(text, textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: () => showPro(context, controller),
+          child: const Text('Explore Nex30 Pro'),
+        ),
+      ],
+    ),
+  );
+}
 
 /// For a free reader: what they have, and what Pro would add.
 class PlanCard extends StatelessWidget {

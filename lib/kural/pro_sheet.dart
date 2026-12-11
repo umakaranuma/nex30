@@ -128,8 +128,8 @@ class _ProContentState extends State<_ProContent> {
             ),
           ),
         const Text(
-          'Your daily thought, every Kural, search, saved and sharing stay '
-          'free.',
+          'Your daily thought, the first chapters of every book, saved and '
+          'sharing stay free.',
           style: TextStyle(color: KuralColors.muted, fontSize: 12),
         ),
         const SizedBox(height: 12),

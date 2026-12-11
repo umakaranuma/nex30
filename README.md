@@ -36,6 +36,10 @@ The source Thirukkural dataset is Apache-2.0 licensed; see `assets/data/THIRUKKU
 
 Besides Thirukkural the catalog holds Avvaiyar's Aathichoodi, Konrai Vendhan, Moothurai and Nalvazhi, Bharathiyar's Pudhiya Aathichoodi, Pappa Paattu and Achamillai, and Naaladiyar. The Tamil is read by `scripts/build_tamil_works.py` from the Project Madurai pages in `data/raw/project_madurai/`; keep their header pages intact. Project Madurai asks to be contacted before its texts are distributed online, so do that before release. The English meanings in `data/tamil_works_english.txt` are Nex30's own and should be checked by a Tamil reader; Naaladiyar has none yet, and its verses 138, 364 and 399 are left out because the source text is unreadable there. A `!` tag in that file keeps a line off widgets and the lock screen.
 
+Free readers open the first 20 Thirukkural and 5 Naaladiyar chapters, and the first lines or verses of the other books; the numbers are `free` in `lib/kural/books.dart`. Search and Explore follow the same limit. This is a limit in the app only: the texts are public domain, ship inside the app and are readable from Supabase. The daily thought may come from anywhere in the books, so free readers get a taste of the rest.
+
+The widget and lock screen rotate through every line short enough to fit, in an order seeded once per phone (`rotation_seed`), so that two readers rarely see the same thought on the same day.
+
 The REST importer remains available for a future automated catalog: validate with `python scripts/import_quotes.py --validate-only`, then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as process environment variables and run it. Do not put the service key in `env.json` or source control.
 
 ## Widgets

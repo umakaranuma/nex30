@@ -282,6 +282,12 @@ class _BrowseState extends State<_Browse> {
       category: category,
       favoritesOnly: favorites,
     );
+    final locked = favorites
+        ? 0
+        : c.lockedMatches(query: query, category: category);
+    final free = c.isPro
+        ? c.allVisible.length
+        : c.allVisible.length - c.lockedMatches();
     return Column(
       children: [
         Padding(
@@ -301,7 +307,10 @@ class _BrowseState extends State<_Browse> {
               ),
               const SizedBox(height: 5),
               Text(
-                '${c.allVisible.length} thoughts to discover',
+                c.isPro
+                    ? '$free thoughts to discover'
+                    : '$free free to read · '
+                          '${c.allVisible.length - free} more with Pro',
                 style: const TextStyle(color: KuralColors.muted),
               ),
               const SizedBox(height: 18),
@@ -359,7 +368,7 @@ class _BrowseState extends State<_Browse> {
           ),
         ),
         Expanded(
-          child: list.isEmpty
+          child: list.isEmpty && locked == 0
               ? const Center(
                   child: Padding(
                     padding: EdgeInsets.all(28),
@@ -372,11 +381,20 @@ class _BrowseState extends State<_Browse> {
                 )
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                  itemCount: list.length,
-                  itemBuilder: (context, i) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: QuoteTile(quote: list[i], controller: c),
-                  ),
+                  itemCount: list.length + (locked > 0 ? 1 : 0),
+                  itemBuilder: (context, i) => i < list.length
+                      ? Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: QuoteTile(quote: list[i], controller: c),
+                        )
+                      : LockedMore(
+                          controller: c,
+                          text: query.trim().isEmpty
+                              ? '$locked more are part of Nex30 Pro'
+                              : locked == 1
+                              ? '1 more match is part of Nex30 Pro'
+                              : '$locked more matches are part of Nex30 Pro',
+                        ),
                 ),
         ),
       ],
