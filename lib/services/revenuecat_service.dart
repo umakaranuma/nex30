@@ -22,8 +22,15 @@ class PlanOption {
 
   String get title => switch (kind) {
     PlanKind.monthly => 'Monthly',
-    PlanKind.annual => 'Annual - Best Value',
+    PlanKind.annual => 'Annual',
     PlanKind.quarter => '90-Day New Year Pass',
+  };
+
+  String get summary => switch (kind) {
+    PlanKind.monthly => 'Pay as you go, cancel any month',
+    PlanKind.annual =>
+      trialDays > 0 ? 'Best value, $trialDays days free' : 'Best value',
+    PlanKind.quarter => 'For your New Year push',
   };
 
   /// For the renewal terms sentence.
@@ -31,12 +38,6 @@ class PlanOption {
     PlanKind.monthly => 'month',
     PlanKind.annual => 'year',
     PlanKind.quarter => '3 months',
-  };
-
-  String get period => switch (kind) {
-    PlanKind.monthly => 'mo',
-    PlanKind.annual => 'yr',
-    PlanKind.quarter => 'quarter',
   };
 }
 
@@ -53,17 +54,20 @@ class BillingService {
     if (!available) return;
     _onChange = onChange;
     if (!_configured) {
-      await Purchases.configure(
-        PurchasesConfiguration(Env.revenueCatKey)..appUserID = userId,
-      );
-      Purchases.addCustomerInfoUpdateListener(
-        (i) => _onChange?.call(_isPro(i)),
-      );
-      _configured = true;
+      await _configure(userId);
     } else {
       await Purchases.logIn(userId);
     }
     onChange(_isPro(await Purchases.getCustomerInfo()));
+  }
+
+  /// Without a [userId] the store is anonymous, which is enough to read prices.
+  Future<void> _configure([String? userId]) async {
+    await Purchases.configure(
+      PurchasesConfiguration(Env.revenueCatKey)..appUserID = userId,
+    );
+    Purchases.addCustomerInfoUpdateListener((i) => _onChange?.call(_isPro(i)));
+    _configured = true;
   }
 
   Future<void> logOut() async {
@@ -73,8 +77,10 @@ class BillingService {
   bool _isPro(CustomerInfo info) =>
       info.entitlements.active.containsKey(AppConfig.proEntitlement);
 
+  /// Prices are readable before signing in.
   Future<List<PlanOption>> plans() async {
-    if (!_configured) return const [];
+    if (!available) return const [];
+    if (!_configured) await _configure();
     final current = (await Purchases.getOfferings()).current;
     if (current == null) return const [];
     final plans = <PlanOption>[];

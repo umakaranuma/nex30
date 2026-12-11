@@ -156,10 +156,7 @@ void main() {
       await setup.read(appProvider.notifier).createGoal(plan('Run'));
 
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: all,
-          child: const Nex30App(useGoogleFonts: false),
-        ),
+        ProviderScope(overrides: all, child: const Nex30App()),
       );
       await tester.pumpAndSettle();
 

@@ -48,7 +48,7 @@ Future<void> logMeasurement(
               for (var n = 1; n <= 5; n++)
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(52, 52),
+                    minimumSize: const Size(48, 42),
                   ),
                   onPressed: () => Navigator.pop(sheet, n.toDouble()),
                   child: Text('$n'),

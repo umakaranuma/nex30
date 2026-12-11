@@ -88,7 +88,7 @@ class OptionTile extends StatelessWidget {
       child: Material(
         color: selected ? c.primary.withValues(alpha: 0.12) : c.card,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Gap.radius),
+          borderRadius: BorderRadius.circular(Gap.control),
           side: BorderSide(
             color: selected ? c.primary : c.border,
             width: selected ? 1.6 : 1,
@@ -100,23 +100,23 @@ class OptionTile extends StatelessWidget {
           child: Stack(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
+                padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       ExcludeSemantics(
                         child: Container(
-                          width: 40,
-                          height: 40,
+                          width: 32,
+                          height: 32,
                           decoration: BoxDecoration(
                             color: c.primary.withValues(alpha: 0.12),
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(icon, color: c.primary, size: 22),
+                          child: Icon(icon, color: c.primary, size: 18),
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       Text(
                         label,
                         textAlign: TextAlign.center,

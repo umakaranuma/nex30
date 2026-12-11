@@ -273,10 +273,23 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                         busy: _busy,
                         onPressed: _next,
                       ),
-                      // Skipping keeps whatever was already saved.
-                      TextButton(
-                        onPressed: _busy ? null : _next,
-                        child: const Text('Skip for now'),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        children: [
+                          // Skipping keeps whatever was already saved.
+                          TextButton(
+                            onPressed: _busy ? null : _next,
+                            child: const Text('Skip for now'),
+                          ),
+                          // Someone coming back can go straight to their
+                          // account.
+                          if (_step == 0 &&
+                              !ref.watch(appProvider.select((d) => d.signedIn)))
+                            TextButton(
+                              onPressed: () => context.push('/login'),
+                              child: const Text('I have an account'),
+                            ),
+                        ],
                       ),
                     ],
                   ),

@@ -92,6 +92,11 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   Future<void> _restore(BuildContext context, WidgetRef ref) async {
+    if (!ref.read(appProvider).signedIn) {
+      showMessage(context, 'Log in to restore your purchase.');
+      context.push('/login?next=paywall');
+      return;
+    }
     try {
       final ok = await ref.read(appProvider.notifier).restorePurchases();
       if (context.mounted) {

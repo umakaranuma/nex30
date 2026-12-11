@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nex30/app.dart';
 import 'package:nex30/core/database/local_store.dart';
 import 'package:nex30/core/widgets/ui.dart';
+import 'package:nex30/features/today/goal_strip.dart';
 import 'package:nex30/state/app_controller.dart';
 
 import 'support.dart';
@@ -36,7 +37,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: overrides(store, clock),
-          child: const Nex30App(useGoogleFonts: false),
+          child: const Nex30App(),
         ),
       );
       await tester.pumpAndSettle();
@@ -57,6 +58,9 @@ void main() {
       }
 
       Future<void> enter(Finder f, String text) async {
+        // A focused field scrolls itself back into view.
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
         if (f.evaluate().isEmpty) {
           await tester.scrollUntilVisible(
             f,
@@ -157,6 +161,16 @@ void main() {
       // Straight to the day, with progress and the time budget.
       expect(find.text('MONDAY, 4 JANUARY'), findsOneWidget);
       expect(find.text('Good morning'), findsOneWidget);
+      final sprintButtons = find.descendant(
+        of: find.byType(GoalStrip),
+        matching: find.byType(InkWell),
+      );
+      expect(sprintButtons, findsAtLeastNWidgets(3));
+      expect(
+        tester.getRect(sprintButtons.at(1)).left -
+            tester.getRect(sprintButtons.at(0)).right,
+        greaterThanOrEqualTo(12),
+      );
       expect(find.text('minutes today'), findsOneWidget);
       expect(find.textContaining('/20'), findsOneWidget);
 
@@ -201,7 +215,10 @@ void main() {
       await tap(find.text('Goals'));
       await tap(find.text('Add'));
       await tap(find.text('Take care of my appearance'));
-      expect(find.text('Start 7-Day Free Trial'), findsOneWidget);
+      // A guest can log in or create an account from the plans screen.
+      expect(find.text('NEX30 PRO'), findsOneWidget);
+      expect(find.text('Log in'), findsOneWidget);
+      expect(find.text('Create account'), findsOneWidget);
       await tap(find.byType(CloseButton));
       await tap(find.byType(BackButton));
 

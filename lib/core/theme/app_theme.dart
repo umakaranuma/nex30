@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Spacing and shape tokens shared by every screen.
 class Gap {
@@ -11,6 +10,9 @@ class Gap {
   static const double l = 24;
   static const double xl = 32;
   static const double radius = 20;
+
+  /// Corners of buttons and text boxes, tighter than the cards around them.
+  static const double control = 12;
   static const double pageWidth = 720;
 }
 
@@ -94,14 +96,16 @@ extension AppThemeContext on BuildContext {
 }
 
 class AppTheme {
-  static ThemeData build(Brightness brightness, {bool useGoogleFonts = true}) {
+  static ThemeData build(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     final c = isDark ? AppColors.dark : AppColors.light;
 
-    final base = ThemeData(brightness: brightness, useMaterial3: true);
-    var text = useGoogleFonts
-        ? GoogleFonts.plusJakartaSansTextTheme(base.textTheme)
-        : base.textTheme;
+    final base = ThemeData(
+      brightness: brightness,
+      useMaterial3: true,
+      fontFamily: 'PlusJakartaSans',
+    );
+    var text = base.textTheme;
     text = text.apply(bodyColor: c.text, displayColor: c.text);
     // Tabular figures stop counters and percentages jittering while animating.
     // Headings sit tight and body text stays close to its natural spacing;
@@ -170,12 +174,11 @@ class AppTheme {
       labelSmall: tab(text.labelSmall, weight: w5),
     );
 
-    final radius = BorderRadius.circular(Gap.radius);
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(Gap.control),
     );
     OutlineInputBorder inputBorder(Color color) => OutlineInputBorder(
-      borderRadius: radius,
+      borderRadius: BorderRadius.circular(Gap.control),
       borderSide: BorderSide(color: color),
     );
 
@@ -218,9 +221,18 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: c.card,
+        isDense: true,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: Gap.m,
-          vertical: 18,
+          horizontal: 14,
+          vertical: 12,
+        ),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 44,
+          minHeight: 44,
+        ),
+        suffixIconConstraints: const BoxConstraints(
+          minWidth: 44,
+          minHeight: 44,
         ),
         hintStyle: TextStyle(color: c.textMuted),
         border: inputBorder(c.border),
@@ -231,15 +243,15 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: c.primary,
           foregroundColor: c.onPrimary,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size.fromHeight(44),
           shape: buttonShape,
-          textStyle: text.labelLarge?.copyWith(fontSize: 16),
+          textStyle: text.labelLarge?.copyWith(fontSize: 15),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: c.text,
-          minimumSize: const Size(0, 48),
+          minimumSize: const Size(0, 42),
           side: BorderSide(color: c.border),
           shape: buttonShape,
           textStyle: text.labelLarge,
@@ -247,7 +259,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          minimumSize: const Size(48, 44),
+          minimumSize: const Size(48, 38),
           shape: buttonShape,
           textStyle: text.labelLarge,
         ),
@@ -280,7 +292,7 @@ class AppTheme {
         selectedColor: c.primary.withValues(alpha: 0.16),
         checkmarkColor: c.primary,
         labelStyle: text.labelLarge?.copyWith(color: c.text, fontWeight: w6),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
         shape: const StadiumBorder(),
         side: WidgetStateBorderSide.resolveWith(
           (s) => BorderSide(
@@ -291,7 +303,7 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: c.card,
         indicatorColor: c.primary.withValues(alpha: 0.14),
-        height: 72,
+        height: 66,
         iconTheme: WidgetStateProperty.resolveWith(
           (s) => IconThemeData(
             color: s.contains(WidgetState.selected) ? c.primary : c.textMuted,

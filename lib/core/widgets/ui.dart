@@ -468,7 +468,7 @@ class SectionTitle extends StatelessWidget {
 
 /// A button sized to its label, for rows that wrap on small screens.
 final compactButton = FilledButton.styleFrom(
-  minimumSize: const Size(0, 40),
+  minimumSize: const Size(0, 36),
   padding: const EdgeInsets.symmetric(horizontal: Gap.m),
 );
 

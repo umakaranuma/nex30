@@ -132,8 +132,14 @@ days ahead. Drinking items never show their name on the lock screen.
 | | Free | Pro |
 |---|---|---|
 | Active resolutions | 3 | Unlimited |
-| AI requests | 3 in total | 60 a month |
-| Progress history | Shorter | 12 weeks |
+| AI requests | 2 in total | 60 a month |
+| Progress history | 4 weeks | 12 weeks |
+| Recover a missed day | 1 a month | Any time |
+| Your photos on vision cards | 1 card | All cards |
+| Share the vision board | No | Yes |
+
+Planned prices: $29.99 a year (7 days free), $12.99 for 90 days, $4.99 a month.
+The app shows the store's own prices once the RevenueCat keys are added.
 
 The server also limits AI to 20 a day per person and 20,000 a month in total.
 AI needs an account.

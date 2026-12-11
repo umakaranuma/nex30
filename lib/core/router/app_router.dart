@@ -59,6 +59,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/login',
         builder: (_, state) => LoginScreen(
+          email: state.extra is String ? state.extra! as String : '',
           nextPlan: state.uri.queryParameters['next'] == 'paywall',
         ),
       ),

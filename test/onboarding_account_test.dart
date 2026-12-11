@@ -17,7 +17,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: overrides(MemoryStore(), TestClock(DateTime(2027, 1, 4))),
-        child: const Nex30App(useGoogleFonts: false),
+        child: const Nex30App(),
       ),
     );
     await tester.pumpAndSettle();
@@ -46,7 +46,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: overrides(MemoryStore(), TestClock(DateTime(2027, 1, 4))),
-        child: const Nex30App(useGoogleFonts: false),
+        child: const Nex30App(),
       ),
     );
     await tester.pumpAndSettle();
@@ -68,7 +68,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: overrides(MemoryStore(), TestClock(DateTime(2027, 1, 4))),
-        child: const Nex30App(useGoogleFonts: false),
+        child: const Nex30App(),
       ),
     );
     await tester.pumpAndSettle();
@@ -94,5 +94,47 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('NEX30 PRO'), findsOneWidget);
+  });
+
+  testWidgets('a guest with an account logs in from the plans screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides(MemoryStore(), TestClock(DateTime(2027, 1, 4))),
+        child: const Nex30App(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    ).read(routerProvider).push('/paywall');
+    await tester.pumpAndSettle();
+
+    // All three plans are listed before signing in.
+    for (final plan in ['Annual', '90-Day New Year Pass', 'Monthly']) {
+      expect(find.text(plan), findsOneWidget);
+    }
+
+    // Create account and log in link to each other.
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Already have an account? Log in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Log in to get Pro'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('email-field')),
+      'person@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).last, 'secret123');
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Start 7-Day Free Trial'), findsOneWidget);
   });
 }

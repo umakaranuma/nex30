@@ -80,6 +80,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         busy: _busy,
         onPressed: _send,
       ),
+      if (!widget.reset) ...[
+        const SizedBox(height: Gap.s),
+        TextButton(
+          onPressed: () => context.pushReplacement(
+            widget.nextPlan ? '/login?next=paywall' : '/login',
+            extra: _email.text.trim(),
+          ),
+          child: const Text('Already have an account? Log in'),
+        ),
+      ],
     ],
   );
 }

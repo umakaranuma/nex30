@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/config/env.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/dates.dart';
 import '../../core/widgets/labels.dart';
@@ -261,8 +262,8 @@ class _Details extends StatelessWidget {
 
   final AppData data;
 
-  static const _freeWeeks = 4;
-  static const _proWeeks = 12;
+  static const _freeWeeks = AppConfig.freeHistoryWeeks;
+  static const _proWeeks = AppConfig.proHistoryWeeks;
 
   String _line(Planner p, Goal g, DateTime start) {
     var done = 0, small = 0;

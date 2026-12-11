@@ -10,8 +10,9 @@ import '../../state/app_controller.dart';
 import 'auth_widgets.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key, this.nextPlan = false});
+  const LoginScreen({super.key, this.email = '', this.nextPlan = false});
 
+  final String email;
   final bool nextPlan;
 
   @override
@@ -19,7 +20,7 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _email = TextEditingController();
+  late final _email = TextEditingController(text: widget.email);
   final _password = TextEditingController();
   final _form = GlobalKey<FormState>();
   bool _busy = false;
@@ -49,22 +50,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  void _emailCode({required bool reset}) => context.push(
-    reset
-        ? widget.nextPlan
-              ? '/register?reset=true&next=paywall'
-              : '/register?reset=true'
-        : widget.nextPlan
-        ? '/register?next=paywall'
-        : '/register',
+  void _forgot() => context.push(
+    widget.nextPlan
+        ? '/register?reset=true&next=paywall'
+        : '/register?reset=true',
+    extra: _email.text.trim(),
+  );
+
+  /// Swaps with the create-account screen, so going back never loops.
+  void _create() => context.pushReplacement(
+    widget.nextPlan ? '/register?next=paywall' : '/register',
     extra: _email.text.trim(),
   );
 
   @override
   Widget build(BuildContext context) => AuthScaffold(
     showLogo: true,
-    title: 'Back up your resolutions',
-    message: 'Log in to keep your resolutions safe and in sync.',
+    title: widget.nextPlan ? 'Log in to get Pro' : 'Back up your resolutions',
+    message: widget.nextPlan
+        ? 'Your plan is linked to your account.'
+        : 'Log in to keep your resolutions safe and in sync.',
     children: [
       Form(
         key: _form,
@@ -86,14 +91,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       Align(
         alignment: Alignment.centerRight,
         child: TextButton(
-          onPressed: () => _emailCode(reset: true),
+          onPressed: _forgot,
           child: const Text('Forgot password?'),
         ),
       ),
       PrimaryButton(label: 'Log in', busy: _busy, onPressed: _logIn),
       const SizedBox(height: Gap.s),
       TextButton(
-        onPressed: () => _emailCode(reset: false),
+        onPressed: _create,
         child: const Text('New here? Create an account'),
       ),
       if (Env.isDemo) ...[

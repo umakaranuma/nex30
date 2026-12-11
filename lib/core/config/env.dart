@@ -82,6 +82,10 @@ class AppConfig {
   /// Missed days a free account can make up each month.
   static const freeRecoveries = 1;
 
+  /// Weeks of history on the Progress screen.
+  static const freeHistoryWeeks = 4;
+  static const proHistoryWeeks = 12;
+
   /// Per calendar month with Pro. Placeholder until AI cost is measured.
   static const proAiMonthly = 60;
 

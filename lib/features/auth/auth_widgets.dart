@@ -72,11 +72,11 @@ class AuthScaffold extends StatelessWidget {
                   if (showLogo) ...[
                     Center(
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(18),
                         child: Image.asset(
                           'assets/app_icon.jpeg',
-                          width: 96,
-                          height: 96,
+                          width: 72,
+                          height: 72,
                         ),
                       ),
                     ),

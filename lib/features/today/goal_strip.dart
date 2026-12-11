@@ -25,7 +25,10 @@ class GoalStrip extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final goal in goals) _Bubble(goal, items),
+          for (final goal in goals) ...[
+            _Bubble(goal, items),
+            const SizedBox(width: Gap.card),
+          ],
           _Round(
             label: 'Add',
             onTap: () => context.push('/add'),
@@ -96,24 +99,31 @@ class _Round extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     hint: hint,
-    child: InkWell(
-      borderRadius: BorderRadius.circular(Gap.radius),
-      onTap: onTap,
-      child: SizedBox(
-        width: 84,
-        child: Column(
-          children: [
-            const SizedBox(height: 2),
-            SizedBox.square(dimension: 66, child: child),
-            const SizedBox(height: Gap.xs),
-            Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: context.texts.labelMedium,
-            ),
-          ],
+    child: Tooltip(
+      message: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Gap.radius),
+        onTap: onTap,
+        child: SizedBox(
+          width: 96,
+          child: Column(
+            children: [
+              const SizedBox(height: 2),
+              SizedBox.square(dimension: 66, child: child),
+              const SizedBox(height: Gap.xs),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Gap.xs),
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  softWrap: true,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: context.texts.labelMedium,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),
