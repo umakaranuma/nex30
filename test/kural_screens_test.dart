@@ -197,8 +197,18 @@ class _ShopController extends KuralController {
   @override
   Future<List<PlanOption>> plans() async => const [
     PlanOption(kind: PlanKind.monthly, priceString: '\$2.00', price: 2),
-    PlanOption(kind: PlanKind.quarter, priceString: '\$5.00', price: 5),
-    PlanOption(kind: PlanKind.annual, priceString: '\$12.00', price: 12),
+    PlanOption(
+      kind: PlanKind.quarter,
+      priceString: '\$5.00',
+      price: 5,
+      trialDays: 7,
+    ),
+    PlanOption(
+      kind: PlanKind.annual,
+      priceString: '\$12.00',
+      price: 12,
+      trialDays: 7,
+    ),
   ];
 }
 
@@ -254,6 +264,8 @@ void main() {
     }
     expect(find.text('Save 13%'), findsOneWidget);
     expect(find.text('Save 49%'), findsOneWidget);
+    // Quarterly and Yearly only.
+    expect(find.text('7 days free trial'), findsNWidgets(2));
     expect(find.textContaining('Checkout is not available'), findsOneWidget);
     expect(find.textContaining('Subscribe for'), findsNothing);
   });
@@ -267,7 +279,7 @@ void main() {
     expect(find.text(r'$29.99'), findsNothing);
     expect(find.text('Save 16%'), findsOneWidget);
     expect(find.text('Save 50%'), findsOneWidget);
-    expect(find.text(r'Subscribe for $12.00 per year'), findsOneWidget);
+    expect(find.text('Start 7 days free'), findsOneWidget);
     await tapText(tester, 'Monthly');
     expect(find.text(r'Subscribe for $2.00 per month'), findsOneWidget);
   });

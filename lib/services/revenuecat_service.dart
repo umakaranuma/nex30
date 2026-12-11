@@ -33,10 +33,8 @@ class PlanOption {
 
   /// How and when the amount is charged.
   String get summary {
-    final billed = 'billed every $cycle';
-    if (trialDays > 0) return '$trialDays days free, then $billed';
     if (kind != PlanKind.monthly && perMonth != null) {
-      return '$perMonth a month, $billed';
+      return '$perMonth a month, billed every $cycle';
     }
     return 'Billed every $cycle';
   }

@@ -119,9 +119,12 @@ flutter build appbundle --release
 
   Play converts the US price into other currencies; check the ones that matter to
   you. Leave grace period and account hold as they are.
-- [ ] **4.6** The planned 7 day free trial: **Add offer** on `yearly`, offer ID
-  `trial-7d`, eligibility **New customer acquisition**, phase **Free trial**
-  7 days, Save, Activate. The app shows "Start 7 days free" by itself.
+- [ ] **4.6** The 7 day free trial, on **both** `quarterly` and `yearly` (not
+  `monthly`). For each: **Add offer**, pick the base plan, offer ID `trial-7d`,
+  eligibility **New customer acquisition** › **Never had this subscription** (one
+  trial per person, whichever plan), **Add phase** › **Free trial** 7 days, Save,
+  **Activate**. The app shows the trial and "Start 7 days free" by itself;
+  nothing extra is needed in RevenueCat.
 
 ## Part 5. Google Cloud key
 

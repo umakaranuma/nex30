@@ -17,12 +17,14 @@ const _listPrices = [
     priceString: r'$12.99',
     price: 12.99,
     perMonth: r'$4.33',
+    trialDays: 7,
   ),
   PlanOption(
     kind: PlanKind.annual,
     priceString: r'$29.99',
     price: 29.99,
     perMonth: r'$2.50',
+    trialDays: 7,
   ),
 ];
 
@@ -148,6 +150,17 @@ class _ProContentState extends State<_ProContent> {
                           option.summary,
                           style: TextStyle(color: colors.muted, fontSize: 12),
                         ),
+                        if (option.trialDays > 0) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            '${option.trialDays} days free trial',
+                            style: TextStyle(
+                              color: colors.accent,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
