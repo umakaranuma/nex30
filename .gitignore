@@ -53,3 +53,6 @@ supabase/.temp/
 android/key.properties
 *.jks
 *.keystore
+
+# Local visual smoke-check captures
+.codex-smoke/

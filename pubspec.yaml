@@ -1,5 +1,5 @@
 name: nex30
-description: "Nex30: work towards your goals one small step at a time."
+description: "Nex30: Tamil wisdom and quotes for every mood."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -49,6 +49,9 @@ dependencies:
   share_plus: ^13.3.1
   image_picker: ^1.2.4
   path_provider: ^2.1.6
+  sqflite: ^2.4.6
+  home_widget: ^0.10.0
+  workmanager: ^0.10.10
 
 dev_dependencies:
   flutter_test:
@@ -77,7 +80,11 @@ flutter:
   assets:
     - assets/app_icon.jpeg
     - assets/onboarding/
+    - assets/data/
     - assets/fonts/OFL.txt
+    - assets/fonts/notosanstamil-OFL.txt
+    - assets/fonts/baloothambi2-OFL.txt
+    - assets/fonts/kavivanar-OFL.txt
     # Public client keys, read at startup. See env.example.json.
     - env.json
 
@@ -94,6 +101,15 @@ flutter:
           weight: 700
         - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
           weight: 800
+    - family: NotoSansTamil
+      fonts:
+        - asset: assets/fonts/NotoSansTamil.ttf
+    - family: BalooThambi2
+      fonts:
+        - asset: assets/fonts/BalooThambi2.ttf
+    - family: Kavivanar
+      fonts:
+        - asset: assets/fonts/Kavivanar.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -23,14 +23,14 @@ class PlanOption {
   String get title => switch (kind) {
     PlanKind.monthly => 'Monthly',
     PlanKind.annual => 'Annual',
-    PlanKind.quarter => '90-Day New Year Pass',
+    PlanKind.quarter => 'Quarterly',
   };
 
   String get summary => switch (kind) {
     PlanKind.monthly => 'Pay as you go, cancel any month',
     PlanKind.annual =>
       trialDays > 0 ? 'Best value, $trialDays days free' : 'Best value',
-    PlanKind.quarter => 'For your New Year push',
+    PlanKind.quarter => 'Billed every 3 months',
   };
 
   /// For the renewal terms sentence.
@@ -49,6 +49,17 @@ class BillingService {
   void Function(bool isPro)? _onChange;
 
   bool get available => Env.revenueCatKey.isNotEmpty;
+
+  Future<String?> managementUrl([String? userId]) async {
+    if (!available) return null;
+    if (!_configured) {
+      if (userId == null) return null;
+      await _configure(userId);
+    } else if (userId != null) {
+      await Purchases.logIn(userId);
+    }
+    return (await Purchases.getCustomerInfo()).managementURL;
+  }
 
   Future<void> logIn(String userId, void Function(bool isPro) onChange) async {
     if (!available) return;
@@ -140,8 +151,4 @@ class BillingService {
     if (!_configured) return false;
     return _isPro(await Purchases.restorePurchases());
   }
-
-  /// The store's own subscription management page for this user.
-  Future<String?> managementUrl() async =>
-      _configured ? (await Purchases.getCustomerInfo()).managementURL : null;
 }

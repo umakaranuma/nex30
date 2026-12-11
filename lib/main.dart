@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'app.dart';
 import 'core/config/env.dart';
-import 'core/database/local_store.dart';
+import 'kural/kural_app.dart';
+import 'kural/background_refresh.dart';
 import 'services/supabase_service.dart';
-import 'services/vision_photos.dart';
-import 'state/app_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,24 +15,18 @@ Future<void> main() async {
     return;
   }
   if (Env.hasSupabase) await SupabaseService.init();
+  try {
+    await scheduleQuoteRefresh();
+  } catch (error) {
+    debugPrint('Background refresh registration will retry: $error');
+  }
   if (Env.isDemo) {
     debugPrint(
       'DEMO MODE: env.json has no Supabase keys, so no emails are sent. '
       'Fill it in and run again.',
     );
   }
-  final store = await HiveStore.open();
-  final photos = await VisionPhotos.open();
-
-  runApp(
-    ProviderScope(
-      overrides: [
-        localStoreProvider.overrideWithValue(store),
-        visionPhotosProvider.overrideWithValue(photos),
-      ],
-      child: const Nex30App(),
-    ),
-  );
+  runApp(const KuralApp());
 }
 
 class _MissingConfig extends StatelessWidget {
