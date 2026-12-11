@@ -41,7 +41,10 @@ struct KuralProvider: TimelineProvider {
         let prefs = UserDefaults(suiteName: group)
         let rate = prefs?.string(forKey: "widget_refresh_rate") ?? "daily"
         let hours = rate == "hourly" ? 1 : (rate == "three_hour" ? 3 : 24)
-        let next = Calendar.current.date(byAdding: .hour, value: hours, to: now) ?? now.addingTimeInterval(86400)
+        // A daily thought changes at midnight, so redraw then.
+        let next = hours == 24
+            ? Calendar.current.startOfDay(for: now.addingTimeInterval(86400))
+            : now.addingTimeInterval(TimeInterval(hours * 3600))
         completion(Timeline(entries: [entry(at: now)], policy: .after(next)))
     }
 
@@ -58,7 +61,10 @@ struct KuralProvider: TimelineProvider {
            let data = raw.data(using: .utf8),
            let pool = try? JSONSerialization.jsonObject(with: data) as? [[String: String]],
            !pool.isEmpty {
-            let index = Int(date.timeIntervalSince1970 / hours) % pool.count
+            // Counted as in quote.dart: daily follows the reader's own midnight.
+            let offset = hours >= 86400 ? TimeInterval(TimeZone.current.secondsFromGMT(for: date)) : 0
+            let skips = pro ? (prefs?.integer(forKey: "thought_skips") ?? 0) : 0
+            let index = (Int((date.timeIntervalSince1970 + offset) / hours) + skips) % pool.count
             tamil = pool[index]["ta"] ?? tamil
             english = pool[index]["en"] ?? english
             author = pool[index]["author"] ?? author
@@ -86,6 +92,20 @@ struct SelectMoodIntent: AppIntent {
         let prefs = UserDefaults(suiteName: group)
         if prefs?.bool(forKey: "is_pro") == true && ["daily", "sad", "focus", "calm"].contains(mood) {
             prefs?.set(mood, forKey: "active_mood")
+            prefs?.set(mood, forKey: "chosen_mood")
+            WidgetCenter.shared.reloadTimelines(ofKind: "KuralWidget")
+        }
+        return .result()
+    }
+}
+
+@available(iOS 17.0, *)
+struct NextThoughtIntent: AppIntent {
+    static var title: LocalizedStringResource = "Next Nex30 thought"
+    func perform() async throws -> some IntentResult {
+        let prefs = UserDefaults(suiteName: group)
+        if prefs?.bool(forKey: "is_pro") == true {
+            prefs?.set((prefs?.integer(forKey: "thought_skips") ?? 0) + 1, forKey: "thought_skips")
             WidgetCenter.shared.reloadTimelines(ofKind: "KuralWidget")
         }
         return .result()
@@ -133,6 +153,12 @@ struct KuralWidgetView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 7))
                         }.buttonStyle(.plain)
                     }
+                    Button(intent: NextThoughtIntent()) {
+                        Text("Next ›").font(.system(size: 9)).padding(5)
+                            .foregroundStyle(entry.text)
+                            .background(entry.text.opacity(0.12))
+                            .clipShape(RoundedRectangle(cornerRadius: 7))
+                    }.buttonStyle(.plain)
                 }
             }
         }

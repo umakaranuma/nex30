@@ -3,6 +3,7 @@ package com.fynux.nex30
 import android.content.Context
 import es.antonborri.home_widget.HomeWidgetPlugin
 import org.json.JSONArray
+import java.util.TimeZone
 
 /**
  * The thought to show right now. The home screen widget and the lock screen
@@ -14,6 +15,7 @@ data class KuralThought(
     val author: String,
     val mood: String,
     val language: String,
+    val pro: Boolean,
 ) {
     /** The line to lead with, in the reader's language. */
     val primary: String get() = if (language == "english") english else tamil
@@ -33,8 +35,12 @@ data class KuralThought(
             }
             val refresh = if (pro) prefs.getString("widget_refresh_rate", "daily") else "daily"
             val hours = when (refresh) { "hourly" -> 1L; "three_hour" -> 3L; else -> 24L }
+            // A daily thought changes at the reader's own midnight, as in quote.dart.
+            val now = System.currentTimeMillis()
+            val local = if (hours >= 24L) now + TimeZone.getDefault().getOffset(now) else now
+            val skips = if (pro) prefs.getInt("thought_skips", 0) else 0
             val quote = if (pool.length() > 0) {
-                pool.optJSONObject(((System.currentTimeMillis() / (hours * 3600000L)) % pool.length()).toInt())
+                pool.optJSONObject(((local / (hours * 3600000L) + skips) % pool.length()).toInt())
             } else {
                 null
             }
@@ -45,6 +51,7 @@ data class KuralThought(
                 author = quote?.optString("author") ?: prefs.getString("active_author", null) ?: "Nex30",
                 mood = mood,
                 language = prefs.getString("widget_language", null) ?: "bilingual",
+                pro = pro,
             )
         }
     }

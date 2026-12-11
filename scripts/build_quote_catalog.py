@@ -15,6 +15,7 @@ import unicodedata
 from pathlib import Path
 
 from build_sourced_quotes import build_sourced_quotes
+from build_tamil_works import build_tamil_works
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -137,6 +138,7 @@ def build() -> list[dict]:
             "is_widget_friendly": len(quote["text_ta"]) <= 110
             and len(quote["text_en"]) <= 180,
         })
+    quotes.extend(build_tamil_works())
     if len({quote["id"] for quote in quotes}) != len(quotes):
         raise ValueError("Duplicate ids across Kurals and other quotes")
     return quotes

@@ -12,10 +12,11 @@ from pathlib import Path
 
 from import_quotes import validate
 from build_sourced_quotes import build_sourced_quotes
+from build_tamil_works import build_tamil_works
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "supabase" / "seeds"
-CHUNK_SIZE = 50
+CHUNK_SIZE = 100
 
 COLUMNS = (
     "kural_number", "quote_type", "text_ta", "text_en", "transliteration",
@@ -34,7 +35,7 @@ def catalog() -> list[dict]:
     if len(editorial) != 20 or sum(not row["is_pro"] for row in editorial) != 10:
         raise ValueError("Expected 10 free and 10 Pro Nex30 Originals")
     sourced = build_sourced_quotes()
-    rows = kurals + editorial + sourced
+    rows = kurals + editorial + sourced + build_tamil_works()
     if len({row["id"] for row in rows}) != len(rows):
         raise ValueError("Quote IDs must be unique")
     return rows
@@ -81,7 +82,8 @@ begin
   if (select count(*) from public.quotes where quote_type = 'thirukkural') <> 1330
      or (select count(*) from public.quotes where id like 'nex30-%' and not is_pro) <> 10
      or (select count(*) from public.quotes where id like 'nex30-%' and is_pro) <> 10
-     or (select count(*) from public.quotes where id like 'sagius-%') <> 50 then
+     or (select count(*) from public.quotes where id like 'sagius-%') <> 50
+     or (select count(*) from public.quotes where source_ref like '%Project Madurai') <> {works} then
     raise exception 'Incomplete Nex30 seed. Run every numbered seed file first.';
   end if;
 end $verify_seed$;
@@ -98,6 +100,7 @@ COUNTS = """select
   count(*) filter (where id like 'nex30-%' and not is_pro) as free_originals,
   count(*) filter (where id like 'nex30-%' and is_pro) as pro_originals,
   count(*) filter (where id like 'sagius-%') as sourced_quotes,
+  count(*) filter (where source_ref like '%Project Madurai') as tamil_works,
   (select quotes_version from public.app_config where id = true) as quotes_version
 from public.quotes;
 """
@@ -105,6 +108,8 @@ from public.quotes;
 
 def main() -> None:
     rows = catalog()
+    works = sum(row["source_ref"].endswith("Project Madurai") for row in rows)
+    finalize = FINALIZE.replace("{works}", str(works))
     OUT.mkdir(parents=True, exist_ok=True)
     chunks = [rows[start : start + CHUNK_SIZE] for start in range(0, len(rows), CHUNK_SIZE)]
     header = "-- Nex30 SQL Editor seed. Run as project owner, after both migrations. UTF-8.\n"
@@ -116,16 +121,20 @@ def main() -> None:
         )
     (OUT / "99_finalize.sql").write_text(
         header + "-- Run after every numbered batch. Run once for a version bump.\n"
-        + "begin;\n" + FINALIZE + "commit;\n" + COUNTS,
+        + "begin;\n" + finalize + "commit;\n" + COUNTS,
         encoding="utf-8",
     )
     (OUT / "seed_all.sql").write_text(
         header + "-- TOO LARGE FOR THE SUPABASE SQL EDITOR. Use the numbered batches instead.\n"
         + "-- This combined file is only for a direct database connection such as psql.\n"
         + "begin;\n" + "\n".join(insert_sql(chunk) for chunk in chunks)
-        + FINALIZE + "commit;\n" + COUNTS,
+        + finalize + "commit;\n" + COUNTS,
         encoding="utf-8",
     )
+    # A smaller catalog or larger batches would leave old files behind.
+    for stale in OUT.glob("*_quotes.sql"):
+        if int(stale.name.split("_")[0]) > len(chunks):
+            stale.unlink()
     sizes = [(OUT / f"{number:02d}_quotes.sql").stat().st_size for number in range(1, len(chunks) + 1)]
     print(f"Generated {len(rows)} quotes in {len(chunks)} SQL Editor batches ({max(sizes):,} bytes max)")
 

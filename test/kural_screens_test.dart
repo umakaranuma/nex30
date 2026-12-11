@@ -10,6 +10,8 @@ import 'package:nex30/kural/kural_controller.dart';
 import 'package:nex30/kural/lock_screen.dart';
 import 'package:nex30/kural/quote.dart';
 import 'package:nex30/kural/widget_designs.dart';
+import 'package:nex30/kural/plan_card.dart';
+import 'package:nex30/kural/widget_bridge.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// The real catalog, held in memory instead of SQLite.
@@ -83,6 +85,18 @@ class _Phone extends LockScreen {
   Future<void> openLockScreenSettings() async => lockSettingsOpened++;
 }
 
+/// A widget on which "Calm" was tapped while the app was closed.
+class _TappedBridge extends KuralWidgetBridge {
+  String? chosen = 'calm';
+
+  @override
+  Future<String?> takeChosenMood() async {
+    final mood = chosen;
+    chosen = null;
+    return mood;
+  }
+}
+
 /// A catalog that fails to open the first time, like a locked database.
 class _FlakyStore extends _MemoryStore {
   _FlakyStore(super.quotes);
@@ -99,7 +113,8 @@ class _FlakyStore extends _MemoryStore {
 
 /// A Pro reader whose collections live in memory instead of Supabase.
 class _ProController extends KuralController {
-  _ProController(CatalogStore store, {super.lockScreen}) : super(store: store);
+  _ProController(CatalogStore store, {super.lockScreen, super.widgetBridge})
+    : super(store: store);
   final _lists = <MoodCollection>[];
 
   @override
@@ -218,7 +233,8 @@ void main() {
   testWidgets('chapters list the verses and move on', (tester) async {
     await open(tester);
     await tab(tester, 'Explore');
-    await tapText(tester, 'Chapters');
+    await tapText(tester, 'Books');
+    await tapText(tester, 'திருக்குறள்');
     final first = catalog.firstWhere((q) => q.number == 1);
     await tapText(tester, first.chapterEnglish);
     expect(find.text(first.tamil), findsOneWidget);
@@ -228,6 +244,38 @@ void main() {
     await tester.pumpAndSettle();
     final eleventh = catalog.firstWhere((q) => q.number == 11);
     expect(find.text(eleventh.tamil), findsOneWidget);
+  });
+
+  testWidgets('a book is read line by line and a line can be saved', (
+    tester,
+  ) async {
+    final controller = await open(tester);
+    await tab(tester, 'Profile');
+    await tapText(tester, 'Books');
+    await tapText(tester, 'ஆத்திசூடி');
+    final first = catalog.firstWhere((q) => q.id == 'aathichoodi-001');
+    expect(find.text(first.tamil), findsOneWidget);
+    expect(find.text(first.english), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Save').first);
+    await tester.pumpAndSettle();
+    expect(controller.isFavorite(first), isTrue);
+
+    await tester.tap(find.text(first.tamil));
+    await tester.pumpAndSettle();
+    expect(find.text('Aathichoodi 1'), findsOneWidget);
+    expect(find.text('Share'), findsOneWidget);
+  });
+
+  testWidgets('Naaladiyar opens by chapter', (tester) async {
+    await open(tester);
+    await tab(tester, 'Explore');
+    await tapText(tester, 'Books');
+    await tester.scrollUntilVisible(find.text('நாலடியார்'), 300);
+    await tapText(tester, 'நாலடியார்');
+    final first = catalog.firstWhere((q) => q.id == 'naaladiyar-001');
+    await tapText(tester, first.chapterEnglish);
+    expect(find.text(first.tamil), findsOneWidget);
   });
 
   testWidgets('a guest sees the Pro offer and can sign in or register', (
@@ -375,6 +423,52 @@ void main() {
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
+  test('a daily thought changes at midnight, not before', () {
+    final day = thoughtSlot(DateTime(2026, 12, 11), 24);
+    expect(thoughtSlot(DateTime(2026, 12, 11, 23, 59), 24), day);
+    expect(thoughtSlot(DateTime(2026, 12, 12), 24), day + 1);
+  });
+
+  testWidgets('free readers get one thought and see what Pro adds', (
+    tester,
+  ) async {
+    final controller = await open(tester);
+    final today = controller.quoteFor('daily')!.id;
+    await expectLater(
+      controller.showAnother(),
+      throwsA(isA<ProAccessRequired>()),
+    );
+    await tapText(tester, 'See another thought now');
+    expect(find.text('Make every word yours'), findsOneWidget);
+    expect(controller.quoteFor('daily')!.id, today);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tab(tester, 'Profile');
+    await tester.ensureVisible(find.text('Yours free'));
+    expect(find.text(proFeatures.first), findsOneWidget);
+  });
+
+  testWidgets('Pro readers can ask for another thought', (tester) async {
+    final controller = await open(tester, pro: true);
+    final before = controller.quoteFor('daily')!.id;
+    await tapText(tester, 'Show another thought');
+    expect(controller.quoteFor('daily')!.id, isNot(before));
+    await tab(tester, 'Profile');
+    expect(find.text('Yours free'), findsNothing);
+  });
+
+  test('a mood tapped on the widget is kept by the app', () async {
+    final controller = _ProController(
+      _MemoryStore(catalog),
+      lockScreen: _Phone(),
+      widgetBridge: _TappedBridge(),
+    );
+    await controller.initialize();
+    expect(controller.settings.mood, 'calm');
+    expect(controller.quoteFor('calm')!.emotions, contains('calm'));
   });
 
   test('every design exists for Android and the database', () {

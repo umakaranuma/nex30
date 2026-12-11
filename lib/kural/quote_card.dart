@@ -61,9 +61,8 @@ class QuoteCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(50),
                   ),
                   child: Text(
-                    quote.number == null
-                        ? quote.category.toUpperCase()
-                        : 'KURAL ${quote.number}',
+                    (quote.reference.isEmpty ? quote.category : quote.reference)
+                        .toUpperCase(),
                     style: const TextStyle(
                       color: KuralColors.accent,
                       fontSize: 10,
@@ -86,7 +85,12 @@ class QuoteCard extends StatelessWidget {
               quote.tamil,
               style: TextStyle(
                 fontFamily: 'NotoSansTamil',
-                fontSize: featured ? 21 : 18,
+                // Four-line verses wrap badly at the size of a couplet.
+                fontSize: quote.tamil.split('\n').length >= 4
+                    ? 15
+                    : featured
+                    ? 21
+                    : 18,
                 fontWeight: FontWeight.w600,
                 height: 1.42,
                 color: KuralColors.text,

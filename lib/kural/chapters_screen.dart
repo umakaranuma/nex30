@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 
+import 'books.dart';
 import 'kural_controller.dart';
 import 'kural_theme.dart';
 import 'quote.dart';
 import 'quote_actions.dart';
 import 'sheets.dart';
 
-/// Thirukkural verses by chapter number, in order.
-Map<int, List<Quote>> chaptersOf(List<Quote> quotes) {
-  final verses =
-      quotes
-          .where((q) => q.type == 'thirukkural' && q.chapterNumber != null)
-          .toList()
-        ..sort((a, b) => (a.number ?? 0).compareTo(b.number ?? 0));
+/// A book's verses by chapter number, in order; Thirukkural unless [book] says.
+Map<int, List<Quote>> chaptersOf(List<Quote> quotes, [Book? book]) {
+  final verses = versesOf(
+    quotes,
+    book ?? books.first,
+  ).where((q) => q.chapterNumber != null).toList();
   final chapters = <int, List<Quote>>{};
   for (final verse in verses) {
     chapters.putIfAbsent(verse.chapterNumber!, () => []).add(verse);
@@ -20,16 +20,19 @@ Map<int, List<Quote>> chaptersOf(List<Quote> quotes) {
   return chapters;
 }
 
-/// All Thirukkural chapters, grouped under the three books.
+/// A book's chapters. Thirukkural's are grouped under its three parts.
 class ChaptersScreen extends StatefulWidget {
-  const ChaptersScreen({super.key, required this.controller});
+  const ChaptersScreen({super.key, required this.controller, this.book});
   final KuralController controller;
+
+  /// Null means Thirukkural.
+  final Book? book;
   @override
   State<ChaptersScreen> createState() => _ChaptersScreenState();
 }
 
 class _ChaptersScreenState extends State<ChaptersScreen> {
-  late final chapters = chaptersOf(widget.controller.allVisible);
+  late final chapters = chaptersOf(widget.controller.allVisible, widget.book);
   String query = '';
 
   bool _matches(int number, Quote first) {
@@ -50,14 +53,16 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
     for (final entry in chapters.entries) {
       final first = entry.value.first;
       if (!_matches(entry.key, first)) continue;
-      if (first.bookEnglish != book) {
+      if (widget.book == null && first.bookEnglish != book) {
         book = first.bookEnglish;
         rows.add('${first.bookTamil} · ${first.bookEnglish}');
       }
       rows.add(entry.key);
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Thirukkural chapters')),
+      appBar: AppBar(
+        title: Text('${widget.book?.english ?? 'Thirukkural'} chapters'),
+      ),
       body: Column(
         children: [
           Padding(
@@ -117,6 +122,7 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
                             builder: (_) => ChapterScreen(
                               controller: widget.controller,
                               number: row,
+                              book: widget.book,
                             ),
                           ),
                         ),
@@ -135,14 +141,17 @@ class ChapterScreen extends StatelessWidget {
     super.key,
     required this.controller,
     required this.number,
+    this.book,
   });
   final KuralController controller;
   final int number;
+  final Book? book;
 
   void _open(BuildContext context, int chapter) => Navigator.pushReplacement(
     context,
     MaterialPageRoute<void>(
-      builder: (_) => ChapterScreen(controller: controller, number: chapter),
+      builder: (_) =>
+          ChapterScreen(controller: controller, number: chapter, book: book),
     ),
   );
 
@@ -150,7 +159,7 @@ class ChapterScreen extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) {
-      final chapters = chaptersOf(controller.allVisible);
+      final chapters = chaptersOf(controller.allVisible, book);
       final verses = chapters[number] ?? const <Quote>[];
       return Scaffold(
         appBar: AppBar(

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The expanded lock screen card for Pro readers. Text styles follow the
+     phone's light or dark theme. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <TextView android:id="@+id/lock_author" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:maxLines="1" android:ellipsize="end" android:textAppearance="@style/TextAppearance.Compat.Notification.Info" />
+    <TextView android:id="@+id/lock_primary" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:maxLines="4" android:ellipsize="end" android:textAppearance="@style/TextAppearance.Compat.Notification.Title" />
+    <TextView android:id="@+id/lock_secondary" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:maxLines="3" android:ellipsize="end" android:textAppearance="@style/TextAppearance.Compat.Notification" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="10dp" android:orientation="horizontal">
+        <TextView android:id="@+id/lock_daily" style="@style/LockScreenChip" android:text="Daily" />
+        <TextView android:id="@+id/lock_sad" style="@style/LockScreenChip" android:text="Sad" />
+        <TextView android:id="@+id/lock_focus" style="@style/LockScreenChip" android:text="Focus" />
+        <TextView android:id="@+id/lock_calm" style="@style/LockScreenChip" android:text="Calm" />
+        <TextView android:id="@+id/lock_next" style="@style/LockScreenChip" android:text="Next ›" />
+    </LinearLayout>
+</LinearLayout>

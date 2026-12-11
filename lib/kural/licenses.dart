@@ -6,6 +6,7 @@ void registerContentLicenses() {
   LicenseRegistry.addLicense(() async* {
     const files = {
       'Thirukkural dataset': 'assets/data/THIRUKKURAL_LICENSE.txt',
+      'Project Madurai e-texts': 'assets/data/PROJECT_MADURAI_NOTICE.txt',
       'Noto Sans Tamil': 'assets/fonts/notosanstamil-OFL.txt',
       'Baloo Thambi 2': 'assets/fonts/baloothambi2-OFL.txt',
       'Kavivanar': 'assets/fonts/kavivanar-OFL.txt',

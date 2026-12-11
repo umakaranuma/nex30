@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'kural_controller.dart';
 import 'kural_theme.dart';
 import 'lock_screen.dart';
+import 'plan_card.dart';
 import 'pro_sheet.dart';
 import 'quote.dart';
 import 'sheets.dart';
@@ -114,7 +115,8 @@ class _WidgetStudioState extends State<WidgetStudio> {
         ),
         const SizedBox(height: 20),
         _preview(selected),
-        const SizedBox(height: 14),
+        NextThought(controller: c),
+        const SizedBox(height: 6),
         FilledButton.icon(
           style: primaryButtonStyle(),
           onPressed: _addWidget,
@@ -122,7 +124,11 @@ class _WidgetStudioState extends State<WidgetStudio> {
           label: const Text('Add to home screen'),
         ),
         const SizedBox(height: 14),
-        LockScreenCard(lockScreen: c.lockScreen),
+        LockScreenCard(
+          lockScreen: c.lockScreen,
+          pro: c.isPro,
+          onUnlock: () => showPro(context, c),
+        ),
         const SizedBox(height: 24),
         const Text('Designs', style: TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 10),
@@ -182,7 +188,7 @@ class _WidgetStudioState extends State<WidgetStudio> {
           locked: !c.isPro,
         ),
         _Picker(
-          'Widget mood',
+          'Mood on widget and lock screen',
           const {
             'daily': 'Daily',
             'sad': 'Sad',
@@ -193,6 +199,7 @@ class _WidgetStudioState extends State<WidgetStudio> {
           (v) => _update(s.copyWith(mood: v)),
           locked: !c.isPro,
         ),
+        if (!c.isPro) PlanCard(controller: c),
       ],
     );
   }
@@ -266,8 +273,15 @@ class _DesignTile extends StatelessWidget {
 /// Explains the lock screen, asks for permission only after the reader says
 /// yes, and says plainly when the phone is still blocking it.
 class LockScreenCard extends StatefulWidget {
-  const LockScreenCard({super.key, required this.lockScreen});
+  const LockScreenCard({
+    super.key,
+    required this.lockScreen,
+    required this.pro,
+    required this.onUnlock,
+  });
   final LockScreen lockScreen;
+  final bool pro;
+  final VoidCallback onUnlock;
   @override
   State<LockScreenCard> createState() => _LockScreenCardState();
 }
@@ -428,13 +442,23 @@ class _LockScreenCardState extends State<LockScreenCard>
                       : 'Available on Android phones and iPhone.'
                 : switch (status) {
                     LockScreenStatus.on =>
-                      'On. Today’s thought appears when your phone is locked.',
+                      widget.pro
+                          ? 'On. Expand the card on your lock screen to pick '
+                                'a mood or see the next thought.'
+                          : 'On. Today’s thought appears when your phone is '
+                                'locked.',
                     LockScreenStatus.blocked =>
                       'Waiting: notifications are blocked for Nex30.',
                     _ => 'Read today’s thought without unlocking your phone.',
                   },
             style: const TextStyle(color: KuralColors.muted, fontSize: 12),
           ),
+          if (lock.supported && !widget.pro)
+            TextButton.icon(
+              onPressed: widget.onUnlock,
+              icon: const Icon(Icons.lock_outline_rounded, size: 16),
+              label: const Text('Moods and Next on the lock screen'),
+            ),
           if (lock.supported && status != LockScreenStatus.off)
             Wrap(
               children: [
@@ -496,6 +520,9 @@ class _Picker extends StatelessWidget {
           children: [
             for (final e in options.entries)
               ChoiceChip(
+                avatar: locked && e.key != selected
+                    ? const Icon(Icons.lock_outline_rounded, size: 14)
+                    : null,
                 label: Text(e.value),
                 selected: e.key == selected,
                 onSelected: (_) => onSelect(e.key),

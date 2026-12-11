@@ -4,6 +4,7 @@ import '../services/revenuecat_service.dart';
 import 'account_sheet.dart';
 import 'kural_controller.dart';
 import 'kural_theme.dart';
+import 'plan_card.dart';
 import 'sheets.dart';
 
 void showPro(BuildContext context, KuralController controller) =>
@@ -17,14 +18,6 @@ class _ProContent extends StatefulWidget {
 }
 
 class _ProContentState extends State<_ProContent> {
-  static const _benefits = [
-    'Quotes for how you feel: sad, focus, calm, anxious, angry',
-    'Your own collections',
-    'Mood buttons on the home screen widget',
-    '8 widget designs, more fonts and share styles',
-    'A new widget thought hourly or every 3 hours',
-  ];
-
   bool loading = true;
   bool buying = false;
   List<PlanOption> plans = [];
@@ -113,7 +106,7 @@ class _ProContentState extends State<_ProContent> {
       children: [
         const SectionTitle('Make every word yours'),
         const SizedBox(height: 14),
-        for (final benefit in _benefits)
+        for (final benefit in proFeatures)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
@@ -134,6 +127,11 @@ class _ProContentState extends State<_ProContent> {
               ],
             ),
           ),
+        const Text(
+          'Your daily thought, every Kural, search, saved and sharing stay '
+          'free.',
+          style: TextStyle(color: KuralColors.muted, fontSize: 12),
+        ),
         const SizedBox(height: 12),
         if (loading)
           const Center(child: CircularProgressIndicator())

@@ -51,9 +51,11 @@ class _DetailsContent extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         SectionTitle(
-          quote.number == null
+          quote.number != null
+              ? 'Thirukkural ${quote.number}'
+              : quote.reference.isEmpty
               ? 'About this quote'
-              : 'Thirukkural ${quote.number}',
+              : quote.reference,
         ),
         const SizedBox(height: 14),
         Text(
@@ -71,8 +73,10 @@ class _DetailsContent extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 12),
-        Text(quote.english, style: const TextStyle(color: KuralColors.muted)),
+        if (quote.english.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(quote.english, style: const TextStyle(color: KuralColors.muted)),
+        ],
         const SizedBox(height: 18),
         Text(quote.source),
         if (quote.chapterEnglish.isNotEmpty)
@@ -80,6 +84,15 @@ class _DetailsContent extends StatelessWidget {
             '${quote.bookEnglish} · ${quote.chapterEnglish}',
             style: const TextStyle(color: KuralColors.muted),
           ),
+        TextButton.icon(
+          onPressed: () {
+            final root = Navigator.of(context).context;
+            Navigator.pop(context);
+            showShareSheet(root, quote, controller);
+          },
+          icon: const Icon(Icons.ios_share_rounded, size: 18),
+          label: const Text('Share'),
+        ),
         if (quote.id.startsWith('sagius-')) ...[
           const SizedBox(height: 8),
           const Text(
@@ -205,11 +218,13 @@ class _ShareContentState extends State<_ShareContent> {
                     fontSize: 20,
                   ),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  widget.quote.english,
-                  style: const TextStyle(color: KuralColors.muted),
-                ),
+                if (widget.quote.english.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    widget.quote.english,
+                    style: const TextStyle(color: KuralColors.muted),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 Text(widget.quote.source, style: const TextStyle(fontSize: 11)),
               ],

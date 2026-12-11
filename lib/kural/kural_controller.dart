@@ -51,6 +51,7 @@ class KuralController extends ChangeNotifier {
   String? _fullName;
   bool _isPro = false;
   bool _ready = false;
+  int _skips = 0;
 
   bool get ready => _ready;
   bool get signedIn => _userId != null;
@@ -86,6 +87,7 @@ class KuralController extends ChangeNotifier {
       await _loadAccount();
       if (!background) unawaited(_connectBilling());
     }
+    await adoptNativeChoices();
     await publishWidget();
     if (background) {
       await refreshCatalog();
@@ -112,32 +114,45 @@ class KuralController extends ChangeNotifier {
         : matches;
   }
 
+  /// Free readers get one thought a day. Pro readers choose a mood, how often
+  /// it changes, and can ask for another at any time.
   Quote? quoteFor(String mood) {
-    final visible = allVisible;
-    final chosenMood = _isPro ? mood : 'daily';
-    final candidates = chosenMood == 'daily'
-        ? dailyWidgetQuotes(visible)
-        : balancedQuotes(
-            visible
-                .where(
-                  (quote) =>
-                      quote.widgetFriendly &&
-                      quote.emotions.contains(chosenMood),
-                )
-                .toList(),
-            kuralsPerOther: 1,
-          ).take(50).toList();
+    final candidates = widgetPool(allVisible, isPro ? mood : 'daily');
     if (candidates.isEmpty) return null;
-    final hours = _isPro && mood == _settings.mood
+    final hours = isPro && mood == _settings.mood
         ? switch (_settings.refreshRate) {
             'hourly' => 1,
             'three_hour' => 3,
             _ => 24,
           }
         : 24;
-    final slot =
-        DateTime.now().toUtc().millisecondsSinceEpoch ~/ (hours * 3600000);
+    final slot = thoughtSlot(DateTime.now(), hours) + (isPro ? _skips : 0);
     return candidates[slot % candidates.length];
+  }
+
+  Future<void> showAnother() async {
+    if (!isPro) throw ProAccessRequired();
+    _skips++;
+    notifyListeners();
+    await widgetBridge.saveSkips(_skips);
+    await publishWidget();
+  }
+
+  /// Picks up what was tapped on the widget or lock screen, so that publishing
+  /// from the app does not undo it.
+  Future<void> adoptNativeChoices() async {
+    try {
+      _skips = await widgetBridge.skips() ?? _skips;
+      final mood = await widgetBridge.takeChosenMood();
+      if (mood != null && isPro && mood != _settings.mood) {
+        await updateSettings(_settings.copyWith(mood: mood));
+      } else {
+        // Also redraws "today's thought" when the app is reopened a day later.
+        notifyListeners();
+      }
+    } catch (error) {
+      debugPrint('Widget choices will be read later: $error');
+    }
   }
 
   bool isFavorite(Quote quote) => _favorites.contains(quote.id);
@@ -204,7 +219,7 @@ class KuralController extends ChangeNotifier {
         active: active,
         visibleQuotes: allVisible,
         settings: _settings,
-        isPro: _isPro,
+        isPro: isPro,
       );
     } catch (error) {
       debugPrint('Widget update will retry later: $error');
@@ -228,6 +243,8 @@ class KuralController extends ChangeNotifier {
     _settings = settings;
     notifyListeners();
     await store.setSetting('widget_settings', jsonEncode(settings.toJson()));
+    // A choice made here replaces one tapped natively and not yet picked up.
+    await widgetBridge.takeChosenMood();
     if (signedIn) {
       unawaited(_syncWidgetSettings());
     }

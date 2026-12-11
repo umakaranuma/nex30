@@ -43,7 +43,8 @@ def validate(path: Path) -> list[dict]:
         if set(row.get("emotions", [])) - MOODS:
             raise ValueError(f"Unknown mood at row {index}")
         entry = dict(row)
-        entry["is_widget_friendly"] = (
+        # A row may opt out of widgets and the lock screen, whatever its length.
+        entry["is_widget_friendly"] = bool(row.get("is_widget_friendly", True)) and (
             len(entry["text_ta"]) <= 110 and len(entry["text_en"]) <= 180
         )
         entry["is_published"] = bool(entry.get("is_published", True))

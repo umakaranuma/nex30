@@ -17,16 +17,9 @@ class KuralWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action?.startsWith(ACTION_MOOD) == true) {
-            val prefs = HomeWidgetPlugin.getData(context)
-            if (!prefs.getBoolean("is_pro", false)) return
-            val mood = intent.action!!.removePrefix(ACTION_MOOD)
-            if (mood !in listOf("daily", "sad", "focus", "calm")) return
-            prefs.edit().putString("active_mood", mood).apply()
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, KuralWidgetProvider::class.java))
-            ids.forEach { render(context, manager, it) }
-            LockScreenThought.refresh(context, force = false)
+        val action = intent.action ?: return
+        if (action.startsWith(ThoughtControls.ACTION)) {
+            ThoughtControls.apply(context, action.removePrefix(ThoughtControls.ACTION))
         }
     }
 
@@ -72,10 +65,11 @@ class KuralWidgetProvider : AppWidgetProvider() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         val light = design == "paper"
         val moodButtons = listOf(R.id.mood_daily to "daily", R.id.mood_sad to "sad",
-            R.id.mood_focus to "focus", R.id.mood_calm to "calm")
+            R.id.mood_focus to "focus", R.id.mood_calm to "calm",
+            R.id.mood_next to ThoughtControls.NEXT)
         moodButtons.forEachIndexed { i, (viewId, value) ->
             views.setViewVisibility(viewId, if (pro) android.view.View.VISIBLE else android.view.View.GONE)
-            val intent = Intent(context, KuralWidgetProvider::class.java).setAction(ACTION_MOOD + value)
+            val intent = Intent(context, KuralWidgetProvider::class.java).setAction(ThoughtControls.ACTION + value)
             views.setOnClickPendingIntent(viewId, PendingIntent.getBroadcast(context, id * 10 + i,
                 intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             views.setTextColor(viewId, text)
@@ -87,5 +81,11 @@ class KuralWidgetProvider : AppWidgetProvider() {
         manager.updateAppWidget(id, views)
     }
 
-    companion object { private const val ACTION_MOOD = "com.fynux.nex30.MOOD." }
+    companion object {
+        fun redraw(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, KuralWidgetProvider::class.java))
+            ids.forEach { KuralWidgetProvider().render(context, manager, it) }
+        }
+    }
 }

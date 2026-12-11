@@ -12,7 +12,7 @@ class CatalogStore {
 
   /// Bump whenever the text in assets/data/quotes.json is corrected, so that
   /// installed apps reload it.
-  static const bundledRevision = '2';
+  static const bundledRevision = '3';
 
   Database? _db;
   Database get db => _db!;

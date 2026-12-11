@@ -6,7 +6,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
@@ -54,7 +57,7 @@ object LockScreenThought {
         if (!isAllowed(context)) return
         createChannel(context)
         val thought = KuralThought.current(context)
-        val signature = "${thought.primary}|${thought.secondary}"
+        val signature = "${thought.primary}|${thought.secondary}|${thought.mood}|${thought.pro}"
         if (!force && signature == prefs(context).getString("posted", null)) return
 
         val full = listOf(thought.primary, thought.secondary)
@@ -64,16 +67,11 @@ object LockScreenThought {
             context, NOTIFICATION_ID, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_nex30)
             .setColor(0xFF59D2CC.toInt())
             .setContentTitle(thought.primary)
             .setContentText(thought.secondary.ifEmpty { thought.author })
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .setBigContentTitle(thought.author)
-                    .bigText(full),
-            )
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open)
             .setOngoing(true)
@@ -81,13 +79,56 @@ object LockScreenThought {
             // lock screen. The channel already has no sound or vibration.
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
-            .build()
+        // Pro readers get mood and Next buttons when they expand the card.
+        // Free readers get the thought alone: no advertising here.
+        if (thought.pro) {
+            builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomBigContentView(controls(context, thought))
+        } else {
+            builder.setStyle(
+                NotificationCompat.BigTextStyle()
+                    .setBigContentTitle(thought.author)
+                    .bigText(full),
+            )
+        }
         try {
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())
             prefs(context).edit().putString("posted", signature).apply()
         } catch (_: SecurityException) {
             // Permission was withdrawn between the check and the post.
         }
+    }
+
+    private fun controls(context: Context, thought: KuralThought): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.lock_screen_card)
+        views.setTextViewText(R.id.lock_author, thought.author)
+        views.setTextViewText(R.id.lock_primary, thought.primary)
+        views.setTextViewText(R.id.lock_secondary, thought.secondary)
+        views.setViewVisibility(
+            R.id.lock_secondary,
+            if (thought.secondary.isEmpty()) View.GONE else View.VISIBLE,
+        )
+        val chips = listOf(
+            R.id.lock_daily to "daily", R.id.lock_sad to "sad",
+            R.id.lock_focus to "focus", R.id.lock_calm to "calm",
+            R.id.lock_next to ThoughtControls.NEXT,
+        )
+        chips.forEachIndexed { i, (viewId, choice) ->
+            val tap = Intent(context, LockScreenReceiver::class.java)
+                .setAction(ThoughtControls.ACTION + choice)
+            views.setOnClickPendingIntent(
+                viewId,
+                PendingIntent.getBroadcast(
+                    context, NOTIFICATION_ID * 10 + i, tap,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+            if (choice == thought.mood) {
+                views.setInt(viewId, "setBackgroundResource", R.drawable.lock_chip_selected)
+                views.setTextColor(viewId, Color.WHITE)
+            }
+        }
+        return views
     }
 
     private fun createChannel(context: Context) {

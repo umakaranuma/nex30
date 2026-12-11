@@ -4,10 +4,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/env.dart';
 import 'account_sheet.dart';
-import 'chapters_screen.dart';
+import 'books_screen.dart';
 import 'collections_screen.dart';
 import 'kural_controller.dart';
 import 'kural_theme.dart';
+import 'plan_card.dart';
 import 'pro_sheet.dart';
 import 'quote.dart';
 import 'quote_actions.dart';
@@ -26,7 +27,7 @@ class KuralApp extends StatefulWidget {
   State<KuralApp> createState() => _KuralAppState();
 }
 
-class _KuralAppState extends State<KuralApp> {
+class _KuralAppState extends State<KuralApp> with WidgetsBindingObserver {
   late final KuralController controller;
   int tab = 0;
   bool failed = false;
@@ -49,11 +50,21 @@ class _KuralAppState extends State<KuralApp> {
         KuralController(
           client: Env.hasSupabase ? Supabase.instance.client : null,
         );
+    WidgetsBinding.instance.addObserver(this);
     _start();
+  }
+
+  /// A mood or "Next" may have been tapped on the widget or lock screen.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && controller.ready) {
+      controller.adoptNativeChoices();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     controller.dispose();
     super.dispose();
   }
@@ -196,7 +207,9 @@ class _HomeState extends State<_Home> {
               for (final value in moods) ...[
                 ChoiceChip(
                   avatar: Icon(
-                    moodIcon(value),
+                    value != 'daily' && !c.isPro
+                        ? Icons.lock_outline_rounded
+                        : moodIcon(value),
                     size: 16,
                     color: value == mood
                         ? KuralColors.accent
@@ -229,7 +242,8 @@ class _HomeState extends State<_Home> {
         ),
         const SizedBox(height: 12),
         QuoteTile(quote: current, controller: c, featured: true),
-        const SizedBox(height: 28),
+        NextThought(controller: c),
+        const SizedBox(height: 18),
         Row(
           children: [
             const Expanded(child: SectionTitle('Keep reading')),
@@ -279,10 +293,9 @@ class _BrowseState extends State<_Browse> {
                 children: [
                   const Expanded(child: SectionTitle('Explore words')),
                   TextButton.icon(
-                    onPressed: () =>
-                        _push(context, ChaptersScreen(controller: c)),
+                    onPressed: () => openBooks(context, c),
                     icon: const Icon(Icons.menu_book_rounded, size: 18),
-                    label: const Text('Chapters'),
+                    label: const Text('Books'),
                   ),
                 ],
               ),
@@ -434,14 +447,7 @@ class _Profile extends StatelessWidget {
             onPressed: () => showAccountSheet(context, c),
             child: const Text('Create account or sign in'),
           ),
-        if (!c.isPro) ...[
-          const SizedBox(height: 14),
-          OutlinedButton.icon(
-            onPressed: () => showPro(context, c),
-            icon: const Icon(Icons.auto_awesome_rounded),
-            label: const Text('Explore Nex30 Pro'),
-          ),
-        ] else
+        if (c.isPro)
           const _Row(
             icon: Icons.auto_awesome_rounded,
             title: 'Nex30 Pro is active',
@@ -468,10 +474,15 @@ class _Profile extends StatelessWidget {
         ),
         _Row(
           icon: Icons.menu_book_rounded,
-          title: 'Thirukkural chapters',
-          subtitle: 'Read all 133, in order',
-          onTap: () => _push(context, ChaptersScreen(controller: c)),
+          title: 'Books',
+          subtitle: 'Thirukkural, Avvaiyar, Bharathiyar and more',
+          onTap: () => openBooks(context, c),
         ),
+        if (!c.isPro) ...[
+          const SizedBox(height: 14),
+          PlanCard(controller: c),
+          const SizedBox(height: 14),
+        ],
         const Divider(color: KuralColors.line),
         if (c.signedIn) ...[
           _Row(

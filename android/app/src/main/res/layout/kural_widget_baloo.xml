@@ -18,6 +18,7 @@
         <TextView android:id="@+id/mood_sad" android:visibility="gone" style="@style/KuralWidgetMood" android:text="Sad" />
         <TextView android:id="@+id/mood_focus" android:visibility="gone" style="@style/KuralWidgetMood" android:text="Focus" />
         <TextView android:id="@+id/mood_calm" android:visibility="gone" style="@style/KuralWidgetMood" android:text="Calm" />
+        <TextView android:id="@+id/mood_next" android:visibility="gone" style="@style/KuralWidgetMood" android:text="Next ›" />
     </LinearLayout>
 </LinearLayout>
 

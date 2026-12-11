@@ -48,13 +48,7 @@ class KuralWidgetBridge {
       await HomeWidget.saveWidgetData(entry.key, entry.value);
     }
     for (final mood in const ['daily', 'sad', 'focus', 'calm']) {
-      final eligible = visibleQuotes.where(
-        (q) =>
-            q.widgetFriendly && (mood == 'daily' || q.emotions.contains(mood)),
-      );
-      final choices = mood == 'daily'
-          ? dailyWidgetQuotes(visibleQuotes)
-          : eligible.take(50);
+      final choices = widgetPool(visibleQuotes, mood);
       await HomeWidget.saveWidgetData(
         'pool_$mood',
         jsonEncode([
@@ -67,6 +61,25 @@ class KuralWidgetBridge {
       androidName: androidProvider,
       iOSName: iosWidget,
     );
+  }
+
+  /// How many times a Pro reader asked for a new thought, here or natively.
+  Future<int?> skips() async =>
+      supported ? await HomeWidget.getWidgetData<int>('thought_skips') : null;
+
+  Future<void> saveSkips(int value) async {
+    if (!supported) return;
+    await HomeWidget.saveWidgetData<int>('thought_skips', value);
+  }
+
+  /// The mood last tapped on the widget or lock screen, handed over once.
+  Future<String?> takeChosenMood() async {
+    if (!supported) return null;
+    final mood = await HomeWidget.getWidgetData<String>('chosen_mood');
+    if (mood != null) {
+      await HomeWidget.saveWidgetData<String>('chosen_mood', null);
+    }
+    return mood;
   }
 
   Future<bool> canPin() async =>

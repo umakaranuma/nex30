@@ -28,11 +28,13 @@ python scripts/build_sql_editor_seed.py
 
 ### Seed from Supabase SQL Editor
 
-For a fresh database after both migrations, run `supabase/seeds/01_quotes.sql` through `28_quotes.sql` **one file at a time, in numeric order**. Each file inserts 50 quotes and is under 50 KB. Then run `supabase/seeds/99_finalize.sql` once. It checks the totals and increments `app_config.quotes_version` so installed apps sync. The result should show `1330 | 10 | 10 | 50` for Kurals, free Nex30 Originals, Pro Nex30 Originals, and sourced quotes. If a batch fails or the browser closes, rerun that batch and continue; inserts upsert by ID and do not create duplicates. `seed_all.sql` is too large for the SQL Editor; it is retained only for direct database connections such as `psql`.
-
-**If you already seeded the first 27 batches and got `1330 | 10 | 10 | 2`, run only `28_quotes.sql`, then the updated `99_finalize.sql`.** Your result should be `1330 | 10 | 10 | 50 | 3`. The 50 new quotes are free and cover Sad, Focus, Calm, Anxious, and Angry evenly. Rebuild the Flutter app to include them in the offline catalog too.
+For a database after both migrations, run `supabase/seeds/01_quotes.sql` through `22_quotes.sql` **one file at a time, in numeric order**. Each file holds up to 100 quotes and is under 90 KB. Then run `supabase/seeds/99_finalize.sql` once. It checks the totals and increments `app_config.quotes_version` so installed apps sync. The result should show `1330 | 10 | 10 | 50 | 795` for Kurals, free Nex30 Originals, Pro Nex30 Originals, sourced quotes and the other Tamil books, followed by the new version number. If a batch fails or the browser closes, rerun that batch and continue; inserts upsert by ID and do not create duplicates, so a database seeded earlier is updated by the same steps. `seed_all.sql` is too large for the SQL Editor; it is retained only for direct database connections such as `psql`.
 
 The source Thirukkural dataset is Apache-2.0 licensed; see `assets/data/THIRUKKURAL_LICENSE.txt`. The seed includes Tamil verses and the source's English couplets, without its modern commentary fields. Nex30 Originals are new app-authored content, not presented as classical literature. Additional licensed literature can be added through the same `quotes` schema later.
+
+## Books
+
+Besides Thirukkural the catalog holds Avvaiyar's Aathichoodi, Konrai Vendhan, Moothurai and Nalvazhi, Bharathiyar's Pudhiya Aathichoodi, Pappa Paattu and Achamillai, and Naaladiyar. The Tamil is read by `scripts/build_tamil_works.py` from the Project Madurai pages in `data/raw/project_madurai/`; keep their header pages intact. Project Madurai asks to be contacted before its texts are distributed online, so do that before release. The English meanings in `data/tamil_works_english.txt` are Nex30's own and should be checked by a Tamil reader; Naaladiyar has none yet, and its verses 138, 364 and 399 are left out because the source text is unreadable there. A `!` tag in that file keeps a line off widgets and the lock screen.
 
 The REST importer remains available for a future automated catalog: validate with `python scripts/import_quotes.py --validate-only`, then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as process environment variables and run it. Do not put the service key in `env.json` or source control.
 
@@ -44,7 +46,9 @@ iOS: `KuralWidget` is a WidgetKit extension with App Group `group.com.fynux.nex3
 
 ## Lock screen and widget designs
 
-Most Android phones do not allow app widgets on the lock screen, so Nex30 can show today's thought there as a silent notification. The reader turns it on in Widget Studio, which explains it before Android asks for notification permission. `LockScreenThought.kt` refreshes it about once an hour and restores it after a restart. Many phones show lock screen notifications as icons only; the app cannot change that, so it tells the reader where the setting is. iPhone uses the WidgetKit lock screen sizes.
+Most Android phones do not allow app widgets on the lock screen, so Nex30 can show today's thought there as a silent notification. The reader turns it on in Widget Studio, which explains it before Android asks for notification permission. `LockScreenThought.kt` refreshes it about once an hour and restores it after a restart. Many phones show lock screen notifications as icons only; the app cannot change that, so it tells the reader where the setting is.
+
+Free readers get one thought a day, changing at their own midnight, in the app, the widget and on the lock screen. Pro readers can pick a mood and ask for the next thought from all three, and choose a 1 or 3 hour rotation. The rotation rule is `thoughtSlot` in `quote.dart`, repeated in `KuralThought.kt` and `KuralWidget.swift`. What is free and what is Pro is listed in `plan_card.dart`; the lock screen notification never advertises. iPhone uses the WidgetKit lock screen sizes.
 
 There are eight widget designs; Deep glass is free and the others need Pro. Apply `supabase/migrations/20261212000000_widget_designs.sql` before release, or a Pro reader's new design will not be kept in their account. To add a design, change `lib/kural/widget_designs.dart`, add the matching `kural_widget_<id>.xml` and its line in `KuralWidgetProvider.kt`, and extend the database check.
 

@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex30/kural/books.dart';
 import 'package:nex30/kural/catalog_store.dart';
+import 'package:nex30/kural/chapters_screen.dart';
 import 'package:nex30/kural/quote.dart';
 
 class _Rows extends CatalogStore {
@@ -34,8 +36,13 @@ void main() {
     expect(kurals.map((q) => q.number).toSet(), {
       for (var number = 1; number <= 1330; number++) number,
     });
+    // Naaladiyar is the one book without English meanings.
     expect(
-      quotes.every((q) => q.tamil.isNotEmpty && q.english.isNotEmpty),
+      quotes.every(
+        (q) =>
+            q.tamil.isNotEmpty &&
+            (q.english.isNotEmpty || q.id.startsWith('naaladiyar-')),
+      ),
       isTrue,
     );
     expect(quotes.where((q) => q.source == 'Nex30 Originals').length, 10);
@@ -53,6 +60,56 @@ void main() {
     expect(quotes.every((q) => !q.pro), isTrue);
   });
 
+  test('the other books are complete and keep their order', () async {
+    final raw = await rootBundle.loadString('assets/data/quotes.json');
+    final quotes = (jsonDecode(raw) as List)
+        .map((item) => Quote.fromJson(item as Map<String, dynamic>))
+        .toList();
+    final counts = {
+      for (final book in books) book.key: versesOf(quotes, book).length,
+    };
+    expect(counts, {
+      'kural': 1330,
+      'aathichoodi': 109,
+      'konrai': 91,
+      'moothurai': 30,
+      'nalvazhi': 40,
+      'puthiya': 110,
+      'pappa': 16,
+      'achamillai': 2,
+      // Verses 138, 364 and 399 are unreadable in the source.
+      'naaladiyar': 397,
+    });
+    expect(chaptersOf(quotes, books.last).keys, [
+      for (var chapter = 1; chapter <= 40; chapter++) chapter,
+    ]);
+    final first = versesOf(quotes, books[1]).first;
+    expect(first.reference, 'Aathichoodi 1');
+    expect(first.tamilSource, 'ஔவையார் · ஆத்திசூடி 1');
+    // Left out of the source's broken letters and editor's notes.
+    expect(quotes.any((q) => q.tamil.contains(RegExp(r'[0-9]'))), isFalse);
+  });
+
+  test('verses unsuited to a lock screen never rotate onto it', () async {
+    final raw = await rootBundle.loadString('assets/data/quotes.json');
+    final quotes = (jsonDecode(raw) as List)
+        .map((item) => Quote.fromJson(item as Map<String, dynamic>))
+        .toList();
+    final unsuited = quotes.firstWhere((q) => q.id == 'aathichoodi-096');
+    expect(unsuited.widgetFriendly, isFalse);
+  });
+
+  test('the daily rotation mixes several books', () async {
+    final raw = await rootBundle.loadString('assets/data/quotes.json');
+    final quotes = (jsonDecode(raw) as List)
+        .map((item) => Quote.fromJson(item as Map<String, dynamic>))
+        .toList();
+    final works = dailyWidgetQuotes(
+      quotes,
+    ).where((q) => q.type == 'tamil_literature').map((q) => q.bookEnglish);
+    expect(works.toSet().length, greaterThanOrEqualTo(4));
+  });
+
   test('English couplets keep a space between their two lines', () async {
     final raw = await rootBundle.loadString('assets/data/quotes.json');
     final kurals = (jsonDecode(raw) as List)
@@ -60,13 +117,10 @@ void main() {
         .where((q) => q.type == 'thirukkural');
     // "feedWith", "done?To", "lore.'Tis", "ISee"
     final joined = RegExp(r"""[a-z,;:.?!\-]['"]?[A-Z(]|\bI[A-Z]""");
-    expect(
-      [
-        for (final q in kurals)
-          if (joined.hasMatch(q.english)) '${q.number}: ${q.english}',
-      ],
-      isEmpty,
-    );
+    expect([
+      for (final q in kurals)
+        if (joined.hasMatch(q.english)) '${q.number}: ${q.english}',
+    ], isEmpty);
     final byNumber = {for (final q in kurals) q.number: q.english};
     expect(byNumber[412], contains('ear to feed With trifling'));
     expect(byNumber[69], contains("wisdom's lore,' Far greater"));

@@ -79,8 +79,27 @@ class Quote {
     'is_pro': pro,
   };
 
-  String get tamilSource =>
-      number == null ? author : 'திருவள்ளுவர் · குறள் $number';
+  /// This verse's place in its book, or null for a standalone quote.
+  int? get verse =>
+      number ?? (bookEnglish.isEmpty ? null : int.tryParse(id.split('-').last));
+
+  /// "Kural 12" or "Aathichoodi 12"; empty for a standalone quote.
+  String get reference => number != null
+      ? 'Kural $number'
+      : bookEnglish.isEmpty
+      ? ''
+      : '$bookEnglish $verse';
+
+  String get tamilSource {
+    if (number != null) return 'திருவள்ளுவர் · குறள் $number';
+    if (bookTamil.isEmpty) return author;
+    final poet = switch (author) {
+      'Avvaiyar' => 'ஔவையார் · ',
+      'Subramania Bharati' => 'பாரதியார் · ',
+      _ => '',
+    };
+    return '$poet$bookTamil $verse';
+  }
 
   /// Plain text for the clipboard.
   String get asText => [
@@ -97,6 +116,9 @@ class Quote {
         english.toLowerCase().contains(normalized) ||
         chapterTamil.contains(query.trim()) ||
         chapterEnglish.toLowerCase().contains(normalized) ||
+        // Thirukkural's "books" are its three parts; others are whole works.
+        bookTamil.contains(query.trim()) ||
+        bookEnglish.toLowerCase().contains(normalized) ||
         (tanglish && transliteration.toLowerCase().contains(normalized));
   }
 }
@@ -161,7 +183,7 @@ const categories = <String>['life', 'career', 'love'];
 /// Keep literature and shorter quotes visible together in feeds and widgets.
 List<Quote> balancedQuotes(List<Quote> quotes, {int kuralsPerOther = 2}) {
   final kurals = quotes.where((q) => q.type == 'thirukkural').toList();
-  final others = quotes.where((q) => q.type != 'thirukkural').toList();
+  final others = _takingTurns(quotes.where((q) => q.type != 'thirukkural'));
   final result = <Quote>[];
   var kuralIndex = 0;
   var otherIndex = 0;
@@ -172,6 +194,20 @@ List<Quote> balancedQuotes(List<Quote> quotes, {int kuralsPerOther = 2}) {
     if (otherIndex < others.length) result.add(others[otherIndex++]);
   }
   return result;
+}
+
+/// One from each work in turn, so that a long one does not crowd out the rest.
+List<Quote> _takingTurns(Iterable<Quote> quotes) {
+  final works = <String, List<Quote>>{};
+  for (final quote in quotes) {
+    final work = quote.bookEnglish.isEmpty ? quote.type : quote.bookEnglish;
+    works.putIfAbsent(work, () => []).add(quote);
+  }
+  return [
+    for (var i = 0; works.values.any((list) => i < list.length); i++)
+      for (final list in works.values)
+        if (i < list.length) list[i],
+  ];
 }
 
 /// A stable, encouraging rotation for the free daily widget and home hero.
@@ -187,6 +223,25 @@ List<Quote> dailyWidgetQuotes(List<Quote> visible) {
       .toList();
   return balancedQuotes(eligible).take(50).toList();
 }
+
+/// The thoughts a widget or lock screen rotates through for one mood. The app
+/// and the native side must index the same list to show the same thought.
+List<Quote> widgetPool(List<Quote> visible, String mood) => mood == 'daily'
+    ? dailyWidgetQuotes(visible)
+    : balancedQuotes(
+        visible
+            .where((q) => q.widgetFriendly && q.emotions.contains(mood))
+            .toList(),
+        kuralsPerOther: 1,
+      ).take(50).toList();
+
+/// The rotation step for a thought that changes every [hours]. A daily thought
+/// changes at the reader's own midnight. `KuralThought.kt` and
+/// `KuralWidget.swift` count the same way.
+int thoughtSlot(DateTime now, int hours) => hours >= 24
+    ? DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/
+          Duration.millisecondsPerDay
+    : now.millisecondsSinceEpoch ~/ (hours * Duration.millisecondsPerHour);
 
 String moodLabel(String mood) => switch (mood) {
   'sad' => 'Sad',

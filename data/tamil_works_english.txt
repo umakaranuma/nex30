@@ -1,0 +1,459 @@
+# Nex30's own simple English meanings. A Tamil reader should check them.
+# Format: number|tags|meaning
+# Tags: f focus, c calm, s sad, x anxious, a angry, w career, l love,
+#       ! never shown on widgets or the lock screen.
+
+@aathichoodi
+1|f|Wish to do good.
+2|ac|Anger is meant to cool.
+3||Do not hide what you are able to give.
+4||Do not stop another from giving.
+5|c|Do not boast of what you own.
+6|fsw|Never give up your drive.
+7|fw|Do not look down on numbers and letters.
+8|w|Living on alms brings shame.
+9|c|Share with the needy, then eat.
+10|c|Live by serving those around you.
+11|fw|Never stop learning.
+12|a|Do not speak out of envy.
+13|w|Never give short measure.
+14||Do not report what you did not see.
+15|c|Bend to embrace your own, as the letter ங bends.
+16||Take an oil bath on Saturdays.
+17|c|Speak pleasantly.
+18|x|Do not build a house bigger than you need.
+19||Know a person's nature before you befriend them.
+20|lc|Care for your father and mother.
+21|cl|Never forget a kindness.
+22|fw|Sow in the right season.
+23||Do not live by taking another's land.
+24||Do not do what is against right conduct.
+25||Do not play with snakes.
+26|c|Sleep on a soft silk-cotton bed.
+27||Do not speak deceit.
+28||Do nothing unbecoming.
+29|fw|Learn while you are young.
+30||Do not forget Lord Shiva.
+31|f|Do not oversleep.
+32|ac|Let go of angry words.
+33|c|Protecting life is a true vow.
+34|cf|Live so that you are of use to others.
+35||Cast off meanness.
+36|f|Never let go of good character.
+37|l|Do not desert a good friend.
+38|a|Give up harming others.
+39|fw|Make the effort to listen and learn.
+40|w|Do not keep your craft to yourself.
+41||Do not wish to plunder.
+42||Give up harmful games.
+43|c|Put away gossip and slander.
+44||Stand by the rule of just law.
+45|fc|Keep the company of the wise.
+46||Do not dress up lies as truth.
+47|f|Do not forget what makes you honourable.
+48|ac|Do not say words that make others wince.
+49||Do not be drawn to gambling.
+50|fw|Whatever you do, do it well.
+51||Choose your company with care.
+52||Do not behave so that others scorn you.
+53|f|Do not let careless words slip.
+54|fw|Do not drift about in idleness.
+55|f|Live so that you are called worthy.
+56|c|Love to give.
+57||Serve Lord Vishnu with devotion.
+58||Keep away from wrongdoing.
+59|sxf|Do not give way to distress.
+60|xfw|Weigh it well before you act.
+61||Do not mock the divine.
+62|c|Live in harmony with your community.
+63|!|Do not be led by a woman's words.
+64|l|Do not forget old ties.
+65|fw|Do not chase what is bound to fail.
+66|fc|Hold fast to what is good.
+67||Do what your country can approve.
+68|f|Do not slip from your standing.
+69||Do not play in deep water.
+70||Avoid dainties that bring illness.
+71|fw|Study many books.
+72|w|Grow the rice that feeds people.
+73|fc|Live straightforwardly.
+74||Keep away from deeds that cause pain.
+75|c|Do not speak idle or petty words.
+76|f|Give illness no room.
+77||Do not say what others would condemn.
+78|!|Do not befriend a snake.
+79||Take care not to say what is wrong.
+80|f|Stand so that you earn respect.
+81|lc|Cherish those who think well of you.
+82|wf|Till the land and earn your food.
+83|f|Seek the guidance of great people.
+84|f|Remove ignorance.
+85||Do not side with the foolish.
+86|w|Look after your wealth.
+87|ac|Do not go about picking fights.
+88|xfc|Do not let your mind waver.
+89||Give your enemy no opening.
+90|c|Do not exaggerate.
+91||Do not crave too much food.
+92|a|Do not rush to the front of a fight.
+93|a|Do not keep company with the violent and stubborn.
+94|l!|Be faithful to your wife.
+95|fc|Listen to the words of the noble.
+96|!|Stay away from the houses of courtesans.
+97|fw|Speak so clearly that no doubt remains.
+98|f|Fight off infatuation.
+99|c|Do not brag about your strength.
+100|ac|Do not be the first to start a quarrel.
+101|fw|Love learning a skill.
+102|c|Live so as to find liberation.
+103|f|Be a person of the highest character.
+104|cl|Live together with your community.
+105|ac|Do not speak sharply.
+106||Never set out to do harm.
+107|f|Wake before dawn.
+108||Do not trust your enemies.
+109||Do not take sides unfairly.
+
+@konrai
+1|lc|Mother and father are the first gods you know.
+2|c|It is very good to worship at the temple.
+3|l|There is no better virtue than a good home life.
+4||What misers hoard, the wicked take.
+5|!|Eating modestly is graceful in a woman.
+6|a|Quarrel with your whole town and you are ruined, root and all.
+7|fw|Numbers and letters are your two eyes.
+8|l|Children who do right unasked are a healing nectar.
+9|fs|Even if you must beg, do what ought to be done.
+10|l|Be true to one partner and one home.
+11|!|For a priest, good conduct matters even more than chanting.
+12|a|Speaking from envy destroys your own growth.
+13|w|Seek grain and money, and keep them carefully.
+14|l|Faithfulness means keeping your word.
+15|!|Guarding herself is a woman's grace.
+16|sxc|If a thing cannot be had, let it go at once.
+17|c|Speak humbly, even to those below you.
+18|alc|Look for faults and you will have no family left.
+19|c|Even with a sharp arrow, do not boast of your might.
+20|fx|If something is going wrong, the right thing is to drop it.
+21|sf|What holds you firm in hardship is true wealth.
+22|fw|Learning is truer wealth than money in your hand.
+23|w|A ruler who knows your worth is help in time of need.
+24|aw|Gossip poured into the ear is wind on fire.
+25||Spread slander and everyone becomes your enemy.
+26|!|The beauty of a family line is that it does not end barren.
+27|fl|A child called wise and good is a parent's pride.
+28|ac|Holding back anger is the beauty of self-discipline.
+29|w|If you seek prosperity, seek the plough.
+30|l|It is beautiful to stay close to your relatives.
+31|a|Gambling and quarrels bring only pain.
+32|f|Forget your discipline and deceit will rule you.
+33|cx|Even when all is safe, sleep through the night.
+34|c|If you have enough, share it before you eat.
+35|w|Those who earn wealth are counted as clever.
+36|fw|The lazy end up wandering in distress.
+37|l|No counsel is greater than a father's word.
+38|lc|No temple is greater than a mother.
+39|fw|Cross even the roaring ocean to earn your living.
+40|a|Anger without end will end in war.
+41|!|A careless wife is like fire in one's lap.
+42|!|A wife who slanders is like death itself.
+43||When God is angry, even penance fails.
+44|wx|Spend without earning and you end in ruin.
+45|c|In the cold months, sleep under a thatched roof.
+46|wf|Food you farm for is sweeter than food you bow for.
+47||Do not complain of want, even to a friend.
+48||Any company but good company brings sorrow.
+49|c|When the whole land prospers, no one suffers harm.
+50|f|The test of learning is keeping your word.
+51||Live in a town blessed with water.
+52|xfw|Even a small task needs thought before you begin.
+53|f|Learn what good books teach and live with good character.
+54|c|No deceit can be hidden from your own heart.
+55|f|A vow kept carelessly bears no fruit.
+56|ca|Even to someone who is struggling, do not speak harshly.
+57||Petty talkers turn out to be the harsh ones.
+58|c|A true fast is not to kill and eat.
+59|wf|The harvest shows the goodness of the work.
+60|c|Even if it is milk, take it at the right time.
+61|!|Leaving another's wife alone is true virtue.
+62|l|A child raised on mother's milk can carry heavy loads.
+63||Shun foul food, killing and theft.
+64||Do not expect fine conduct from the base.
+65|ca|The truly wise are free of clinging and anger.
+66|!|Innocence is called a woman's ornament.
+67|cx|Go gently and the world will hold you up.
+68||Avoid all that is called wrongdoing.
+69|wf|True food is what you worked to earn.
+70|c|Even if it is nectar, share it with your guest.
+71||Without rain, nothing can be done.
+72|sxc|After the lightning comes the rain.
+73|wf|A ship without a captain will not sail.
+74|ac|What you do in the morning returns to you by evening.
+75|cl|The words of elders are like nectar.
+76|c|A soft bed is good for sleep.
+77|w|Wealth from the plough never fails a person.
+78|!|Keep away from the houses of courtesans.
+79|w|Ignore sound advice and the work is ruined.
+80|cxa|Silence is the farthest reach of wisdom.
+81|wx|Even if you are rich as a king, spend with measure.
+82||When the skies hold back, giving shrinks too.
+83||Where no guests come, good living is missing.
+84|l|The friendship of the brave is a sharp weapon at your side.
+85|f|True strength is to live without begging.
+86|fws|Energy is the beauty of progress.
+87|c|A pure heart holds no deceit.
+88|w|When a ruler is angry, no help is left.
+89|c|Worship God every day.
+90|cx|Sleep soundly in a fitting place.
+91|fw|Without study there is no insight and no good conduct.
+
+@puthiya
+1|fx|Cast out fear.
+2|fx|Never lose your courage.
+3|f|Giving in is a disgrace.
+4|c|Giving is a strength.
+5|f|Build a strong body.
+6||Enjoy your food well.
+7|fs|Think high.
+8|f|Walk like a bull, head held high.
+9|fc|Rule your five senses.
+10|cl|Unity is strength.
+11|fw|Give up idle resting.
+12|!|Depend less on medicines.
+13|f|Live what you have learnt.
+14|fw|Do not waste time.
+15|xfw|Do not spread yourself over too many branches.
+16|fx|Do not fear the mean.
+17|fs|Stand tall as a hill.
+18|wc|Work together.
+19|f|Weariness is what ruins you.
+20|fsx|Stand brave even in ruin.
+21|w|Honour the work of the hands.
+22|af|Stand against cruelty.
+23|wf|Take charge of your life.
+24|fws|Do not let go of what you have gripped.
+25|w|Know your history well.
+26|!|Do not fear death.
+27|sxf|Keep a heart that does not break.
+28|!|Rise against those who snarl at you.
+29|sfw|Do not sag under the load.
+30|f|Honour the brave.
+31|fxw|Do what you do with courage.
+32|l|Do not break your bonds.
+33|w|Catch the meaning in a gesture.
+34|wc|Be clear before you speak.
+35|!|Scorn astrology.
+36|f|Do not fail in valour.
+37|!|Do not live like a cringing dog.
+38|c|Praise the sun.
+39|cs|Take delight, like a honeybee.
+40|ca|Let your heart melt with compassion.
+41|lc|Guard affection and friendship.
+42|f|Do not lose your own nature.
+43|fs|Do not walk bowed down.
+44|wf|Win prosperity and live well.
+45|fx|Do not fear the wicked.
+46|sc|Let your sorrows go.
+47|ac|Stop speaking ill of others.
+48|cs|Know that the divine is within you.
+49||Protect your country.
+50|fl|Raise up women.
+51||Do not be bound by old ways.
+52|sxfw|Do not be shaken by defeat.
+53|fc|Practise discipline every day.
+54|c|Think good thoughts.
+55|fw|Make every day a working day.
+56|sxf|What you set your mind on can be done.
+57|f|Study books of right conduct.
+58|fw|Follow what you start to its very end.
+59|f|Read books with a discerning mind.
+60|ac|Do not knit your brow.
+61|fw|Speak straight.
+62|!|Strike hard at what is wrong.
+63|!|What grows weak will perish.
+64|f|Do not abandon your discipline.
+65|w|Make your money grow.
+66|cs|Love song and poetry.
+67|!|Do not honour what is lifeless.
+68|sf|Give misery no room.
+69|fw|Welcome new things.
+70||Do not lose your land.
+71|fws|Aim beyond even great things.
+72|x|Do not be afraid of ghosts.
+73||Reject falsehood.
+74|!|Train in the art of battle.
+75|f|Strength is the true mantra.
+76|f|Guard your honour.
+77|sw|Do not let poverty destroy you.
+78|sx|Learn the way back.
+79|fw|Stand at the front.
+80|f|Do not let old age take hold of you.
+81|ca|Understand first, then speak softly.
+82|w|Honour the plough.
+83|f|Discipline yourself to gain strength.
+84|cxa|Treasure silence.
+85|f|Destroy ignorance.
+86|wf|Work hard, as the Greeks of old did.
+87|cl|Live with respect for everyone.
+88||Keep your youthfulness.
+89|c|Cultivate a fine sense of beauty.
+90|f|Practise a kingly vigour.
+91||Do not stray from the right way.
+92|c|Know that there are many tastes.
+93|w|Keep yourself neat.
+94|fs|Shape the fortune in your own hand.
+95|f|Give up lamenting.
+96|f|Learn to feel righteous anger.
+97|fxcs|Many small drops make a flood.
+98|wf|Practise until it comes with ease.
+99|cx|This world is a play.
+100||Scorn the miserly.
+101|wf|Study the knowledge of the world.
+102|w|Carry out your worldly duties.
+103|cx|Take what comes and enjoy it.
+104|f|Study the stars.
+105|w|Choose your seed with care.
+106|f|Build up your vigour.
+107|fx|Speak out boldly.
+108||Make the old wisdom new.
+109|fw|Take the lead in the world.
+110||Stop grabbing what is another's.
+
+@moothurai
+1|cf|Do not ask when a kindness will be repaid. A coconut palm drinks water at its root and returns it, sweet, from its crown.
+2||Help given to the good lasts like writing carved in stone. Help given to the heartless is like writing on water.
+3|s|Youth spent in poverty, and comforts that arrive in sorrow, are like flowers that bloom out of season, or beauty with no one to share it.
+4|sf|Boiled milk keeps its taste, and the noble stay noble in ruin. A false friend is no friend however close. A burnt conch only turns whiter.
+5|xcw|However hard you try, a task will not ripen before its day. Even a tall tree gives no fruit out of season.
+6|f|The brave who would give their lives will not bow to an enemy. A stone pillar may break under a great load, but it will not bend.
+7|fw|A water lily rises only as high as the water. Your insight reaches as far as your study, your wealth as far as your past good deeds, your character as far as your upbringing.
+8|c|It is good to see good people, to hear their words, to speak of their qualities and to be in their company.
+9||It is harmful to see the wicked, to hear their words, to speak of their ways and to be in their company.
+10|cs|Water drawn for the paddy also feeds the grass beside the channel. For the sake of one good person, the rain falls on everyone.
+11|w|Rice will not sprout once its husk is gone. Even the capable cannot finish a task without the right support.
+12|cf|Do not judge by size. The big screwpine flower is less sweet than the tiny magizham, and a small spring gives the drinking water that the vast sea cannot.
+13|wf|The branching trees in a forest are not the real blocks of wood. The one who stands in an assembly unable to read what is written or meant is the true log.
+14||A turkey that sees a peacock dance thinks itself one and spreads its drab wings. So is the verse of one who has not learned.
+15|a|Heal a wild tiger and you become its meal. Help given to the thoughtless is a pot dropped on stone.
+16|cfw|Do not think a quiet person knows nothing. The heron waits still by the sluice, letting small fish pass until the big one comes.
+17|sl|Birds leave a pond that has run dry; such are not true kin. The water plants stay and share its fate: they are.
+18|sf|The noble remain noble even in ruin. A broken pot of gold is still gold; what is a broken pot of clay?
+19|cx|Push a measure as deep as you like into the sea, it holds no more than a measure. Wealth and partner too come only as destiny allows.
+20|ls|Not only those born with you are yours. A disease born inside you can kill, while a herb from a far mountain cures. Some strangers are that herb.
+21|!|With a good wife at home, nothing is lacking. Without one, or with a harsh one, the home is a thicket where a tiger lies.
+22|!|Foolish heart, why grieve? Things happen as written, not as we wish. Even the wishing tree gives a bitter fruit to those whose past deeds call for it.
+23|ac|The base, once angry, are like split stone and never join again. A noble person's anger is like the path of an arrow through water: it closes at once.
+24||As swans seek a lotus pond, the learned seek the learned. Fools seek fools, as crows delight in carrion.
+25|c|The cobra hides because it knows it has poison; the water snake lies in the open. Those with something to hide conceal; the open-hearted hide nothing.
+26|fw|Weigh a king against a deeply learned person, and the learned one is greater. A king is honoured only in his own land; the learned are honoured everywhere.
+27|!|To the unlearned, the words of the wise are like death; to the wicked, virtue is. As its own fruit ends the plantain, so does a wife who will not live in harmony with the home.
+28|sf|Sandalwood worn thin does not lose its fragrance. So the great do not become small of heart, even when their wealth shrinks.
+29|cx|Kin, riches, good looks and high birth all arrive when fortune does, and all leave when she leaves.
+30|ac|The wise protect even those who harm them, as a tree gives cool shade to the very person cutting it down.
+
+@nalvazhi
+1|cf|The good and bad we have done are all the wealth we are born with. Every faith says the same: leave evil and do good.
+2|cf|There are only two kinds of people: those who give, who are noble, and those who do not, who are low. That is the truth of a just life.
+3|c|This body is a bundle of troubles; do not take its illusion for truth. Give to others without delay: giving is the way to freedom.
+4|x|No task succeeds just because we wish it; it needs its time to come. Otherwise it is like a blind person throwing a stick to bring down a mango.
+5|xsc|What is not meant to come will not come, however you call. What is meant to come will not leave, even if pushed. Yet people lie awake grieving over it.
+6|c|Cross the seas and come back, and your body will still enjoy no more than its share.
+7||This body is a frail hut full of ailments. The wise know it and hold it lightly, like water on a lotus leaf.
+8|wx|However hard you strive, wealth gathers only as fate allows. Listen: honour is what is worth guarding, for money will not stay.
+9|cs|Even when the river is dry and its sand burns, springs below still give water. So the well-born, even when poor, do not say no.
+10|sc|Weep and roll on the ground year after year, the dead will not return. That is our road too. Until we go, give, eat and live.
+11|c|Told to skip a day's food, you will not; told to eat for two, you cannot. My stubborn stomach, you never know my trouble: it is hard to live with you.
+12|w|A tree on a river bank and a life lived in royal favour will both fall one day. Nothing equals living by the plough; other work has its flaws.
+13|!|Who can end a life meant to go on, or hold back one that must die? Who can stop one who is bound to beg? Such is the way of the world.
+14|!|Begging with sweet words to be fed is the sorriest way to live. Better to give up life than fill the belly by losing self-respect.
+15|cx|For those who keep "Sivaya Nama" in mind there is never danger. This is the wise way; all else leaves you to fate.
+16|!|Know these as wonders of the sea-girt world: water made good by its soil, the worthy known by their giving, eyes by their compassion, and a woman by her faithfulness.
+17||When your own wrongs remain, why blame God? Will an empty pot boil over for one who never gave?
+18||Some will give nothing to parents, kin or friends, even to those who surrender to them, yet give readily to someone who hurts them.
+19|w|Serving, begging, crossing the seas, putting on airs, ruling, singing: all this we do for a measure of rice, driven by the cruel belly.
+20|!|Seeking pleasure from those who sell love is like crossing a river clinging to a grinding stone. It does no good in this life or the next.
+21|cf|Water, shade, rich fields, name, fame, a great life, a home town, wealth and long life: fortune always gives these to those without deceit.
+22|!|You who toil to earn and then bury your money, listen: once life has left your body, who will enjoy it?
+23||Ghosts gather, weeds flower and creepers spread, misfortune moves in and snakes settle: that is what becomes of the house of one who judges falsely.
+24|!|A forehead without sacred ash, food without ghee, a town without a river, a life without siblings and a home without a wife are all bare.
+25|wx|Spend more than you earn and you lose honour and reason. You become a cheat to all and unwelcome even to good people.
+26||Honour, family pride, learning, generosity, wisdom, charity, penance, ambition, effort and love: all ten fly away when hunger comes.
+27|xc|We plan one thing and it becomes another, or it comes just as planned, or something never imagined stands before us. Such is the work of the Lord.
+28|cx|We need only a measure of rice and four cubits of cloth, yet we think of eighty crore things. Life is as frail as a clay pot, and full of worry to the end.
+29|cl|No one needs to call the bats when a tree is in fruit. Those who give freely, like a cow giving milk to its calf, find the world is their family.
+30|a|Each of us lives out our own past deeds, as the Creator has written. Even if the whole town turns against one who wronged us, can fate be changed?
+31|f|A good tune is better than a flawed song, good conduct better than high birth, lasting illness better than false valour, and living alone better than a shameless spouse.
+32|cw|Like dune and hollow in a river bed, wealth rises and falls. So give food and water, lean on charity, and your goodness will grow.
+33|ac|Hard words cannot win what gentle words can. An arrow that pierces an elephant will not pass through cotton, and rock that resists a crowbar splits to the root of a green tree.
+34||Have money and, learned or not, everyone rushes to welcome you. Have none, and even spouse and mother turn away, and your word carries no weight.
+35||Some trees fruit without flowering, and some people understand without being told. Advice to a fool is a seed that will not sprout, however it is sown.
+36|!|As the crab, oyster, bamboo and banana perish when they bear their young, so one about to lose wisdom, wealth and learning sets their heart on forbidden love.
+37|x|No book, not even the Vedas, tells how to defeat the fruit of your deeds. So stop fretting, my heart: only those who reach liberation are beyond fate.
+38|cx|Good and bad, I and they, yes and no all fade. To rest there is the truth. For those who have cut away desire, nothing is left to chase.
+39|!|If by thirty you have not found within yourself the one true thing beyond the three faults, then growing old brings little of worth.
+40|c|The Kural of the divine Valluvar, the end of the four Vedas, the songs of the three Tamil saints, the words of the sages, the Thiruvasagam and Thirumoolar: know that all speak one message.
+
+@pappa
+1|cf|Run and play, little one; do not sit idle. Play together with others, and never scold another child.
+2|cs|Fly about as freely as a tiny sparrow. Watch the bright birds, little one, and let your heart be glad.
+3|c|The hen goes pecking about: bring her into your play. The crow steals by tricks: have pity on it too.
+4|cl|The cow that pours out milk is very good, little one. The dog that comes wagging its tail is a friend to people.
+5|c|The good horse that pulls the cart, the ox that ploughs the field and the goat that depends on us: we must care for them all.
+6|fc|Study when you wake in the morning, then a good song that softens the heart, and play all evening: make this your habit.
+7||Never tell lies, little one, and never speak ill behind another's back. God is our help; no harm will come.
+8|!|When you see those who do cruel wrong, do not be afraid, little one. Charge at them, trample them and spit in their face.
+9|sx|Even when trouble draws near, we must not lose heart. There is a God full of love who will take all trouble away.
+10|f|Laziness is very harmful; do not disobey your mother. A child who only sits and cries is stuck: be strong and strive.
+11|c|Bow to the Tamil land that gave us birth. Sweeter than nectar is the land of our forebears.
+12||Tamil is the noblest of tongues: revere it and learn it. Praise every day this rich land of Hindustan.
+13||The Himalayas stand to the north and Cape Kumari to the south, with the great sea to the east and west.
+14||This is the land of the Vedas, where good heroes were born. Bow to this flawless Hindustan as divine.
+15|caf|There are no castes, little one; it is a sin to call people high or low. Those rich in justice, wisdom, learning and love are the great ones.
+16|cf|Have love for every living thing, and know that God is truth. Keep a heart as firm as diamond: this is the way to live.
+
+@achamillai
+1|fxs|Fear? I have none, none at all! Though the whole world stands against me, though I am scorned and insulted, though I must beg for food, though I lose all I wished for: I have no fear.
+2|fx|Though beauty casts its glances at me, though friends feed me poison, though armies with bloodied spears arrive, though the sky itself breaks over my head: I have no fear, none at all!
+
+# Naaladiyar stays Tamil; these name its forty chapters.
+@naaladiyar-chapters
+1||Wealth does not last
+2||Youth does not last
+3||The body does not last
+4|f|The power of virtue
+5||The impurity of the body
+6||Renunciation
+7|ac|Freedom from anger
+8|ac|Patience
+9||Not desiring another's wife
+10||Giving
+11||Past deeds
+12||Truthfulness
+13||Fear of wrongdoing
+14|fw|Learning
+15||Good birth
+16||The noble
+17||Not offending the great
+18|c|Keeping good company
+19||Greatness
+20|fw|Effort
+21|l|Standing by your kin
+22|l|Choosing friends
+23|l|Bearing with a friend's faults
+24||False friendship
+25||Wisdom
+26||Ignorance
+27||Wealth that does no good
+28||Miserliness
+29||Poverty
+30||Honour
+31||Fear of begging
+32||Knowing your audience
+33||Shallow learning
+34||Foolishness
+35||Meanness
+36||Baseness
+37||Many virtues
+38||Courtesans
+39||Faithful wives
+40|l|Love
