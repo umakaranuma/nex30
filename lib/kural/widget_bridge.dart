@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Brightness;
 
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
@@ -26,9 +27,12 @@ class KuralWidgetBridge {
     required WidgetSettings settings,
     required bool isPro,
     String seed = '',
+    // 'system', 'light' or 'dark', as chosen under Appearance.
+    String appearance = 'system',
   }) async {
     if (!supported) return;
     final design = designById(isPro ? settings.theme : 'glass_dark');
+    final light = design.on(Brightness.light);
     final values = <String, Object>{
       'active_quote_ta': active.tamil,
       'active_quote_en': active.english,
@@ -41,6 +45,14 @@ class KuralWidgetBridge {
       'widget_text': hexColor(design.text),
       'widget_muted': hexColor(design.muted),
       'widget_accent': hexColor(design.accent),
+      // The widget picks between the two itself, as the phone may change
+      // while the app is closed.
+      'widget_appearance': appearance,
+      'widget_light_bg_start': hexColor(light.start),
+      'widget_light_bg_end': hexColor(light.end),
+      'widget_light_text': hexColor(light.text),
+      'widget_light_muted': hexColor(light.muted),
+      'widget_light_accent': hexColor(light.accent),
       'widget_font': isPro ? settings.font : 'noto_sans',
       'widget_refresh_rate': isPro ? settings.refreshRate : 'daily',
       'is_pro': isPro,

@@ -68,7 +68,7 @@ class CollectionsScreen extends StatelessWidget {
                         mood == null
                             ? Icons.bookmark_outline_rounded
                             : moodIcon(mood),
-                        color: KuralColors.accent,
+                        color: context.colors.accent,
                       ),
                       title: Text(collection.name),
                       subtitle: Text(
@@ -266,10 +266,7 @@ class _CollectionEditorState extends State<_CollectionEditor> {
         decoration: const InputDecoration(hintText: 'Collection name'),
       ),
       if (widget.existing == null) ...[
-        const Text(
-          'Mood (optional)',
-          style: TextStyle(color: KuralColors.muted),
-        ),
+        Text('Mood (optional)', style: TextStyle(color: context.colors.muted)),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,

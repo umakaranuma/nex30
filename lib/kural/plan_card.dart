@@ -33,13 +33,13 @@ class LockedMore extends StatelessWidget {
     margin: const EdgeInsets.only(top: 12),
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: KuralColors.surface,
-      border: Border.all(color: KuralColors.line),
+      color: context.colors.surface,
+      border: Border.all(color: context.colors.line),
       borderRadius: BorderRadius.circular(18),
     ),
     child: Column(
       children: [
-        const Icon(Icons.lock_outline_rounded, color: KuralColors.accent),
+        Icon(Icons.lock_outline_rounded, color: context.colors.accent),
         const SizedBox(height: 8),
         Text(text, textAlign: TextAlign.center),
         const SizedBox(height: 12),
@@ -73,8 +73,8 @@ class PlanCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: KuralColors.surface,
-      border: Border.all(color: KuralColors.line),
+      color: context.colors.surface,
+      border: Border.all(color: context.colors.line),
       borderRadius: BorderRadius.circular(18),
     ),
     child: Column(
@@ -82,14 +82,14 @@ class PlanCard extends StatelessWidget {
       children: [
         const Text('Yours free', style: TextStyle(fontWeight: FontWeight.w700)),
         for (final feature in freeFeatures)
-          _line(Icons.check_rounded, KuralColors.muted, feature),
+          _line(Icons.check_rounded, context.colors.muted, feature),
         const SizedBox(height: 16),
         const Text(
           'Unlock with Pro',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         for (final feature in proFeatures)
-          _line(Icons.lock_outline_rounded, KuralColors.accent, feature),
+          _line(Icons.lock_outline_rounded, context.colors.accent, feature),
         const SizedBox(height: 14),
         OutlinedButton.icon(
           onPressed: () => showPro(context, controller),
@@ -121,12 +121,12 @@ class NextThought extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     children: [
       if (!controller.isPro)
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 8),
           child: Text(
             'Your free thought for today. A new one arrives tomorrow.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: KuralColors.muted, fontSize: 12),
+            style: TextStyle(color: context.colors.muted, fontSize: 12),
           ),
         ),
       TextButton.icon(

@@ -97,10 +97,10 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
                           padding: const EdgeInsets.only(top: 18, bottom: 6),
                           child: Text(
                             row as String,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'PlusJakartaSans',
                               fontFamilyFallback: ['NotoSansTamil'],
-                              color: KuralColors.accent,
+                              color: context.colors.accent,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -114,7 +114,7 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
                           width: 34,
                           child: Text(
                             '$row',
-                            style: const TextStyle(color: KuralColors.muted),
+                            style: TextStyle(color: context.colors.muted),
                           ),
                         ),
                         title: Text(

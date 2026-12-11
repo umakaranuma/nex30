@@ -165,7 +165,7 @@ class _AccountContentState extends State<_AccountContent> {
         _Mode.signIn => 'Sign in to pick up where you left off.',
         _Mode.register => 'Verify your email to save and sync your words.',
         _Mode.reset => 'We’ll email a recovery code for your Nex30 account.',
-      }, style: const TextStyle(color: KuralColors.muted)),
+      }, style: TextStyle(color: context.colors.muted)),
       const SizedBox(height: 20),
       if (mode == _Mode.register) ...[
         TextField(
@@ -228,8 +228,8 @@ class _AccountContentState extends State<_AccountContent> {
             error ?? notice!,
             style: TextStyle(
               color: error != null
-                  ? const Color(0xFFFFB5B5)
-                  : KuralColors.accent,
+                  ? Theme.of(context).colorScheme.error
+                  : context.colors.accent,
             ),
           ),
         ),

@@ -28,19 +28,15 @@ class QuoteCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         gradient: featured
-            ? const LinearGradient(
+            ? LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF1E4453),
-                  Color(0xFF17283F),
-                  Color(0xFF24334B),
-                ],
+                colors: context.colors.hero,
               )
             : null,
-        color: featured ? null : KuralColors.surface,
+        color: featured ? null : context.colors.surface,
         border: Border.all(
-          color: featured ? const Color(0xFF416A76) : KuralColors.line,
+          color: featured ? context.colors.heroLine : context.colors.line,
         ),
         borderRadius: BorderRadius.circular(20),
       ),
@@ -57,14 +53,14 @@ class QuoteCard extends StatelessWidget {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: KuralColors.accent.withValues(alpha: 0.12),
+                    color: context.colors.accent.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(50),
                   ),
                   child: Text(
                     (quote.reference.isEmpty ? quote.category : quote.reference)
                         .toUpperCase(),
-                    style: const TextStyle(
-                      color: KuralColors.accent,
+                    style: TextStyle(
+                      color: context.colors.accent,
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.1,
@@ -73,10 +69,10 @@ class QuoteCard extends StatelessWidget {
                 ),
                 const Spacer(),
                 if (quote.pro)
-                  const Icon(
+                  Icon(
                     Icons.auto_awesome_rounded,
                     size: 16,
-                    color: KuralColors.accent,
+                    color: context.colors.accent,
                   ),
               ],
             ),
@@ -93,7 +89,7 @@ class QuoteCard extends StatelessWidget {
                     : 18,
                 fontWeight: FontWeight.w600,
                 height: 1.42,
-                color: KuralColors.text,
+                color: context.colors.text,
               ),
             ),
             if (quote.english.isNotEmpty) ...[
@@ -103,17 +99,17 @@ class QuoteCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: featured ? 13 : 12,
                   height: 1.45,
-                  color: KuralColors.muted,
+                  color: context.colors.muted,
                 ),
               ),
             ],
             const SizedBox(height: 14),
             Text(
               quote.source,
-              style: const TextStyle(color: KuralColors.muted, fontSize: 11),
+              style: TextStyle(color: context.colors.muted, fontSize: 11),
             ),
             const SizedBox(height: 14),
-            const Divider(color: KuralColors.line, height: 1),
+            Divider(color: context.colors.line, height: 1),
             const SizedBox(height: 8),
             // The actions wrap rather than overflow on narrow screens and
             // with large text.
@@ -172,7 +168,7 @@ class _Action extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton.icon(
     style: TextButton.styleFrom(
-      foregroundColor: KuralColors.muted,
+      foregroundColor: context.colors.muted,
       padding: const EdgeInsets.symmetric(horizontal: 4),
       minimumSize: const Size(0, 42),
       visualDensity: VisualDensity.compact,

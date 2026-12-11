@@ -6,7 +6,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetPlugin
 
@@ -35,6 +37,16 @@ class KuralWidgetProvider : AppWidgetProvider() {
         }
         val views = RemoteViews(context.packageName, layout)
         val design = if (pro) prefs.getString("widget_theme", "glass_dark") ?: "glass_dark" else "glass_dark"
+        // Deep glass is light or dark with the app. "dark" until the app says,
+        // as that is what the widget looked like before it was asked.
+        val appearance = prefs.getString("widget_appearance", "dark")
+        val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val lightNow = appearance == "light" || (appearance == "system" && !night)
+        // From Android 12 the home screen can swap by itself when the phone does.
+        // Older phones catch up the next time the widget is redrawn.
+        val swaps = appearance == "system" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val glass = design == "glass_dark"
         views.setInt(R.id.widget_body, "setBackgroundResource", when (design) {
             "midnight" -> R.drawable.kural_widget_midnight
             "teal" -> R.drawable.kural_widget_teal
@@ -43,7 +55,11 @@ class KuralWidgetProvider : AppWidgetProvider() {
             "rose" -> R.drawable.kural_widget_rose
             "paper" -> R.drawable.kural_widget_paper
             "ink" -> R.drawable.kural_widget_ink
-            else -> R.drawable.kural_widget_background
+            else -> when {
+                swaps -> R.drawable.kural_widget_glass_auto
+                lightNow -> R.drawable.kural_widget_glass_light
+                else -> R.drawable.kural_widget_background
+            }
         })
         // The app publishes the colours that go with the chosen design.
         fun color(key: String, fallback: String) = try {
@@ -51,19 +67,37 @@ class KuralWidgetProvider : AppWidgetProvider() {
         } catch (_: IllegalArgumentException) {
             Color.parseColor(fallback)
         }
-        val text = color("widget_text", "#F5F8FB")
-        val muted = color("widget_muted", "#B8C7D6")
+        fun tint(viewId: Int, key: String, fallback: String) {
+            val dark = color("widget_$key", fallback)
+            val light = if (glass) color("widget_light_$key", fallback) else dark
+            if (swaps && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                views.setColorInt(viewId, "setTextColor", light, dark)
+            } else {
+                views.setTextColor(viewId, if (lightNow) light else dark)
+            }
+        }
         views.setTextViewText(R.id.widget_tamil, thought.primary)
         views.setTextViewText(R.id.widget_english, thought.secondary)
         views.setTextViewText(R.id.widget_author, thought.author)
-        views.setTextColor(R.id.widget_label, color("widget_accent", "#59D2CC"))
-        views.setTextColor(R.id.widget_tamil, text)
-        views.setTextColor(R.id.widget_english, muted)
-        views.setTextColor(R.id.widget_author, muted)
+        tint(R.id.widget_label, "accent", "#59D2CC")
+        tint(R.id.widget_tamil, "text", "#F5F8FB")
+        tint(R.id.widget_english, "muted", "#B8C7D6")
+        tint(R.id.widget_author, "muted", "#B8C7D6")
         val open = Intent(context, MainActivity::class.java)
         views.setOnClickPendingIntent(R.id.widget_body, PendingIntent.getActivity(context, id, open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-        val light = design == "paper"
+        val chip = when {
+            design == "paper" -> R.drawable.kural_widget_chip_light
+            glass && swaps -> R.drawable.kural_widget_chip_glass_auto
+            glass && lightNow -> R.drawable.kural_widget_chip_glass_light
+            else -> R.drawable.kural_widget_chip
+        }
+        val selected = when {
+            design == "paper" -> R.drawable.kural_widget_selected_light
+            glass && swaps -> R.drawable.kural_widget_selected_glass_auto
+            glass && lightNow -> R.drawable.kural_widget_selected_glass_light
+            else -> R.drawable.kural_widget_selected
+        }
         val moodButtons = listOf(R.id.mood_daily to "daily", R.id.mood_sad to "sad",
             R.id.mood_focus to "focus", R.id.mood_calm to "calm",
             R.id.mood_next to ThoughtControls.NEXT)
@@ -72,11 +106,8 @@ class KuralWidgetProvider : AppWidgetProvider() {
             val intent = Intent(context, KuralWidgetProvider::class.java).setAction(ThoughtControls.ACTION + value)
             views.setOnClickPendingIntent(viewId, PendingIntent.getBroadcast(context, id * 10 + i,
                 intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            views.setTextColor(viewId, text)
-            views.setInt(viewId, "setBackgroundResource", when {
-                value != thought.mood -> if (light) R.drawable.kural_widget_chip_light else R.drawable.kural_widget_chip
-                else -> if (light) R.drawable.kural_widget_selected_light else R.drawable.kural_widget_selected
-            })
+            tint(viewId, "text", "#F5F8FB")
+            views.setInt(viewId, "setBackgroundResource", if (value == thought.mood) selected else chip)
         }
         manager.updateAppWidget(id, views)
     }

@@ -32,6 +32,10 @@ For a database after both migrations, run `supabase/seeds/01_quotes.sql` through
 
 The source Thirukkural dataset is Apache-2.0 licensed; see `assets/data/THIRUKKURAL_LICENSE.txt`. The seed includes Tamil verses and the source's English couplets, without its modern commentary fields. Nex30 Originals are new app-authored content, not presented as classical literature. Additional licensed literature can be added through the same `quotes` schema later.
 
+## Light and dark
+
+Readers choose Phone, Light or Dark under Profile › Appearance. Colours live in `KuralColors.light` and `.dark` in `lib/kural/kural_theme.dart`; screens read them with `context.colors`. The Deep glass widget design is light or dark with that choice, in the app and on the home screen (on Android 12+ and iOS it follows the phone by itself when set to Phone). The other widget designs and the lock screen card do not change.
+
 ## Books
 
 Besides Thirukkural the catalog holds Avvaiyar's Aathichoodi, Konrai Vendhan, Moothurai and Nalvazhi, Bharathiyar's Pudhiya Aathichoodi, Pappa Paattu and Achamillai, and Naaladiyar. The Tamil is read by `scripts/build_tamil_works.py` from the Project Madurai pages in `data/raw/project_madurai/`; keep their header pages intact. Project Madurai asks to be contacted before its texts are distributed online, so do that before release. The English meanings in `data/tamil_works_english.txt` are Nex30's own and should be checked by a Tamil reader; Naaladiyar has none yet, and its verses 138, 364 and 399 are left out because the source text is unreadable there. A `!` tag in that file keeps a line off widgets and the lock screen.

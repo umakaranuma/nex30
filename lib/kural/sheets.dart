@@ -35,7 +35,7 @@ Future<void> showInfo(BuildContext context, String title, String body) =>
             const SizedBox(height: 12),
             Text(
               body,
-              style: const TextStyle(color: KuralColors.muted, height: 1.5),
+              style: TextStyle(color: context.colors.muted, height: 1.5),
             ),
             const SizedBox(height: 22),
             FilledButton(
@@ -78,7 +78,7 @@ Future<bool> confirm(
           const SizedBox(height: 12),
           Text(
             body,
-            style: const TextStyle(color: KuralColors.muted, height: 1.5),
+            style: TextStyle(color: context.colors.muted, height: 1.5),
           ),
           const SizedBox(height: 22),
           FilledButton(
@@ -125,12 +125,12 @@ class EmptyNote extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 36, color: KuralColors.accent),
+          Icon(icon, size: 36, color: context.colors.accent),
           const SizedBox(height: 14),
           Text(
             text,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: KuralColors.muted, height: 1.5),
+            style: TextStyle(color: context.colors.muted, height: 1.5),
           ),
           if (action != null) ...[const SizedBox(height: 18), action!],
         ],

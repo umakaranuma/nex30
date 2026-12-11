@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/revenuecat_service.dart';
@@ -64,6 +65,18 @@ class KuralController extends ChangeNotifier {
   String? get email => client?.auth.currentUser?.email;
   WidgetSettings get settings => _settings;
   String _seed = '';
+  ThemeMode _themeMode = ThemeMode.system;
+
+  /// Light, dark, or whichever the phone is set to.
+  ThemeMode get themeMode => _themeMode;
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _themeMode = mode;
+    notifyListeners();
+    await store.setSetting('theme_mode', mode.name);
+    await publishWidget();
+  }
+
   List<MoodCollection> get collections => _collections;
   Set<String> get favoriteIds => _favorites;
   List<Quote> get allVisible =>
@@ -98,6 +111,8 @@ class KuralController extends ChangeNotifier {
     await store.open();
     _quotes = await store.allQuotes();
     _seed = await _rotationSeed();
+    final theme = await store.setting('theme_mode');
+    _themeMode = ThemeMode.values.asNameMap()[theme] ?? ThemeMode.system;
     _settings = WidgetSettings.fromString(
       await store.setting('widget_settings'),
     );
@@ -253,6 +268,7 @@ class KuralController extends ChangeNotifier {
         active: active,
         visibleQuotes: allVisible,
         seed: _seed,
+        appearance: _themeMode.name,
         settings: _settings,
         isPro: isPro,
       );

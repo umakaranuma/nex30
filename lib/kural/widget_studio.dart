@@ -81,7 +81,7 @@ class _WidgetStudioState extends State<WidgetStudio> {
               '${design.name} and ${widgetDesigns.length - 2} more designs '
               'come with Nex30 Pro.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: KuralColors.muted),
+              style: TextStyle(color: context.colors.muted),
             ),
             const SizedBox(height: 18),
             FilledButton.icon(
@@ -109,9 +109,9 @@ class _WidgetStudioState extends State<WidgetStudio> {
       children: [
         const SectionTitle('Widget Studio'),
         const SizedBox(height: 5),
-        const Text(
+        Text(
           'Keep a thought close, all day.',
-          style: TextStyle(color: KuralColors.muted),
+          style: TextStyle(color: context.colors.muted),
         ),
         const SizedBox(height: 20),
         _preview(selected),
@@ -232,7 +232,7 @@ class _DesignTile extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border.all(
             width: 2,
-            color: selected ? KuralColors.accent : Colors.transparent,
+            color: selected ? context.colors.accent : Colors.transparent,
           ),
           borderRadius: BorderRadius.circular(18),
         ),
@@ -250,16 +250,16 @@ class _DesignTile extends StatelessWidget {
                   ),
                 ),
                 if (locked)
-                  const Icon(
+                  Icon(
                     Icons.lock_outline_rounded,
                     size: 15,
-                    color: KuralColors.accent,
+                    color: context.colors.accent,
                   )
                 else if (selected)
-                  const Icon(
+                  Icon(
                     Icons.check_circle_rounded,
                     size: 15,
-                    color: KuralColors.accent,
+                    color: context.colors.accent,
                   ),
               ],
             ),
@@ -405,8 +405,8 @@ class _LockScreenCardState extends State<LockScreenCard>
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
       decoration: BoxDecoration(
-        color: KuralColors.surface,
-        border: Border.all(color: KuralColors.line),
+        color: context.colors.surface,
+        border: Border.all(color: context.colors.line),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -414,9 +414,9 @@ class _LockScreenCardState extends State<LockScreenCard>
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.lock_clock_outlined,
-                color: KuralColors.accent,
+                color: context.colors.accent,
                 size: 22,
               ),
               const SizedBox(width: 12),
@@ -451,7 +451,7 @@ class _LockScreenCardState extends State<LockScreenCard>
                       'Waiting: notifications are blocked for Nex30.',
                     _ => 'Read today’s thought without unlocking your phone.',
                   },
-            style: const TextStyle(color: KuralColors.muted, fontSize: 12),
+            style: TextStyle(color: context.colors.muted, fontSize: 12),
           ),
           if (lock.supported && !widget.pro)
             TextButton.icon(
@@ -503,12 +503,12 @@ class _Picker extends StatelessWidget {
           children: [
             Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
             if (locked)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(left: 8),
                 child: Icon(
                   Icons.lock_outline,
                   size: 15,
-                  color: KuralColors.accent,
+                  color: context.colors.accent,
                 ),
               ),
           ],

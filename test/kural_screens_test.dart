@@ -7,6 +7,7 @@ import 'package:nex30/kural/catalog_store.dart';
 import 'package:nex30/kural/errors.dart';
 import 'package:nex30/kural/kural_app.dart';
 import 'package:nex30/kural/kural_controller.dart';
+import 'package:nex30/kural/kural_theme.dart';
 import 'package:nex30/kural/lock_screen.dart';
 import 'package:nex30/kural/quote.dart';
 import 'package:nex30/kural/widget_designs.dart';
@@ -314,6 +315,22 @@ void main() {
     final first = catalog.firstWhere((q) => q.id == 'naaladiyar-001');
     await tapText(tester, first.chapterEnglish);
     expect(find.text(first.tamil), findsOneWidget);
+  });
+
+  testWidgets('the reader chooses a light or dark app', (tester) async {
+    final controller = await open(tester);
+    Color background() => Theme.of(
+      tester.element(find.byType(NavigationBar)),
+    ).scaffoldBackgroundColor;
+
+    await tab(tester, 'Profile');
+    await tapText(tester, 'Light');
+    expect(background(), KuralColors.light.background);
+    expect(await controller.store.setting('theme_mode'), 'light');
+
+    await tapText(tester, 'Dark');
+    expect(background(), KuralColors.dark.background);
+    expect(controller.themeMode, ThemeMode.dark);
   });
 
   testWidgets('a guest sees the Pro offer and can sign in or register', (

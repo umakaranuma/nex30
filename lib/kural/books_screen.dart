@@ -9,7 +9,8 @@ import 'quote.dart';
 import 'quote_actions.dart';
 
 const _tamil = TextStyle(fontFamily: 'NotoSansTamil', height: 1.5);
-const _muted = TextStyle(color: KuralColors.muted, fontSize: 12);
+TextStyle _muted(BuildContext context) =>
+    TextStyle(color: context.colors.muted, fontSize: 12);
 
 /// The works that can be read from start to end, grouped by author.
 class BooksScreen extends StatelessWidget {
@@ -45,10 +46,10 @@ class BooksScreen extends StatelessWidget {
               padding: const EdgeInsets.only(top: 18, bottom: 8),
               child: Text(
                 '${book.authorTamil} · ${book.author}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'PlusJakartaSans',
                   fontFamilyFallback: ['NotoSansTamil'],
-                  color: KuralColors.accent,
+                  color: context.colors.accent,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -59,15 +60,15 @@ class BooksScreen extends StatelessWidget {
           Card(
             margin: const EdgeInsets.only(bottom: 10),
             child: ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.menu_book_rounded,
-                color: KuralColors.accent,
+                color: context.colors.accent,
               ),
               title: Text(book.tamil, style: _tamil),
               subtitle: Text(
                 '${book.english} · $count ${book.unit}\n'
                 '${pro ? book.about : _freeShare(book, count)}',
-                style: _muted,
+                style: _muted(context),
               ),
               isThreeLine: true,
               trailing: const Icon(Icons.chevron_right_rounded),
@@ -83,11 +84,11 @@ class BooksScreen extends StatelessWidget {
           children: [
             ...rows,
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Tamil texts of Avvaiyar, Bharathiyar and Naaladiyar are from '
               'Project Madurai. English meanings, where shown, are by Nex30.',
               textAlign: TextAlign.center,
-              style: _muted,
+              style: _muted(context),
             ),
           ],
         ),
@@ -119,7 +120,7 @@ class BookScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
           itemCount: verses.length + (locked > 0 ? 1 : 0),
           separatorBuilder: (_, _) =>
-              const Divider(color: KuralColors.line, height: 1),
+              Divider(color: context.colors.line, height: 1),
           itemBuilder: (context, i) => i < verses.length
               ? VerseRow(quote: verses[i], controller: controller)
               : LockedMore(
@@ -145,21 +146,21 @@ class VerseRow extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: SizedBox(
         width: 30,
-        child: Text('${quote.verse}', style: _muted),
+        child: Text('${quote.verse}', style: _muted(context)),
       ),
       title: Text(quote.tamil, style: _tamil),
       subtitle: quote.english.isEmpty
           ? null
           : Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(quote.english, style: _muted),
+              child: Text(quote.english, style: _muted(context)),
             ),
       trailing: IconButton(
         tooltip: saved ? 'Remove from saved' : 'Save',
         icon: Icon(
           saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
           size: 20,
-          color: saved ? KuralColors.accent : KuralColors.muted,
+          color: saved ? context.colors.accent : context.colors.muted,
         ),
         onPressed: () => controller.toggleFavorite(quote),
       ),

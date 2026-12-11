@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -75,7 +76,26 @@ class _KuralAppState extends State<KuralApp> with WidgetsBindingObserver {
     builder: (context, _) => MaterialApp(
       title: 'Nex30',
       debugShowCheckedModeBanner: false,
-      theme: kuralTheme(),
+      theme: kuralTheme(KuralColors.light),
+      darkTheme: kuralTheme(),
+      themeMode: controller.themeMode,
+      // Keeps the phone's own bars readable and matching on every screen.
+      builder: (context, child) {
+        final colors = context.colors;
+        final icons = colors.brightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: icons,
+            statusBarBrightness: colors.brightness,
+            systemNavigationBarColor: colors.background,
+            systemNavigationBarIconBrightness: icons,
+          ),
+          child: child!,
+        );
+      },
       home: !controller.ready
           ? Scaffold(
               body: Center(
@@ -161,7 +181,7 @@ class _HomeState extends State<_Home> {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -171,7 +191,7 @@ class _HomeState extends State<_Home> {
                   ),
                   Text(
                     'Words for the moment you are in',
-                    style: TextStyle(color: KuralColors.muted, fontSize: 12),
+                    style: TextStyle(color: context.colors.muted, fontSize: 12),
                   ),
                 ],
               ),
@@ -179,22 +199,22 @@ class _HomeState extends State<_Home> {
             IconButton(
               tooltip: 'Profile',
               onPressed: widget.showProfile,
-              icon: const CircleAvatar(
-                backgroundColor: KuralColors.raised,
+              icon: CircleAvatar(
+                backgroundColor: context.colors.raised,
                 child: Icon(
                   Icons.person_outline_rounded,
-                  color: KuralColors.accent,
+                  color: context.colors.accent,
                 ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 24),
-        const Text(
+        Text(
           'How are you feeling?',
           style: TextStyle(
             fontSize: 13,
-            color: KuralColors.muted,
+            color: context.colors.muted,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -212,10 +232,12 @@ class _HomeState extends State<_Home> {
                         : moodIcon(value),
                     size: 16,
                     color: value == mood
-                        ? KuralColors.accent
-                        : KuralColors.muted,
+                        ? context.colors.accent
+                        : context.colors.muted,
                   ),
                   label: Text(moodLabel(value)),
+                  // A tick would sit on top of the mood's icon.
+                  showCheckmark: false,
                   selected: value == mood,
                   onSelected: (_) {
                     if (value != 'daily' && !c.isPro) {
@@ -236,7 +258,7 @@ class _HomeState extends State<_Home> {
             const Expanded(child: SectionTitle('Today’s thought')),
             Text(
               DateFormat('d MMM').format(DateTime.now()),
-              style: const TextStyle(color: KuralColors.muted),
+              style: TextStyle(color: context.colors.muted),
             ),
           ],
         ),
@@ -311,7 +333,7 @@ class _BrowseState extends State<_Browse> {
                     ? '$free thoughts to discover'
                     : '$free free to read · '
                           '${c.allVisible.length - free} more with Pro',
-                style: const TextStyle(color: KuralColors.muted),
+                style: TextStyle(color: context.colors.muted),
               ),
               const SizedBox(height: 18),
               TextField(
@@ -369,13 +391,13 @@ class _BrowseState extends State<_Browse> {
         ),
         Expanded(
           child: list.isEmpty && locked == 0
-              ? const Center(
+              ? Center(
                   child: Padding(
                     padding: EdgeInsets.all(28),
                     child: Text(
                       'No words found. Try another search or category.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: KuralColors.muted),
+                      style: TextStyle(color: context.colors.muted),
                     ),
                   ),
                 )
@@ -416,16 +438,16 @@ class _Profile extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: KuralColors.surface,
-            border: Border.all(color: KuralColors.line),
+            color: context.colors.surface,
+            border: Border.all(color: context.colors.line),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Row(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 25,
-                backgroundColor: KuralColors.accentDark,
-                child: Icon(Icons.person_rounded, color: KuralColors.accent),
+                backgroundColor: context.colors.accentSoft,
+                child: Icon(Icons.person_rounded, color: context.colors.accent),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -447,8 +469,8 @@ class _Profile extends StatelessWidget {
                       c.signedIn
                           ? (c.email ?? '')
                           : 'Read freely. Save what stays with you.',
-                      style: const TextStyle(
-                        color: KuralColors.muted,
+                      style: TextStyle(
+                        color: context.colors.muted,
                         fontSize: 12,
                       ),
                     ),
@@ -496,12 +518,43 @@ class _Profile extends StatelessWidget {
           subtitle: 'Thirukkural, Avvaiyar, Bharathiyar and more',
           onTap: () => openBooks(context, c),
         ),
+        const SizedBox(height: 18),
+        const SectionTitle('Appearance'),
+        const SizedBox(height: 12),
+        SegmentedButton<ThemeMode>(
+          segments: const [
+            ButtonSegment(
+              value: ThemeMode.system,
+              icon: Icon(Icons.brightness_auto_outlined),
+              label: Text('Phone'),
+            ),
+            ButtonSegment(
+              value: ThemeMode.light,
+              icon: Icon(Icons.light_mode_outlined),
+              label: Text('Light'),
+            ),
+            ButtonSegment(
+              value: ThemeMode.dark,
+              icon: Icon(Icons.dark_mode_outlined),
+              label: Text('Dark'),
+            ),
+          ],
+          selected: {c.themeMode},
+          showSelectedIcon: false,
+          onSelectionChanged: (choice) => c.setThemeMode(choice.first),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Phone follows your phone’s own light or dark setting.',
+          style: TextStyle(color: context.colors.muted, fontSize: 12),
+        ),
+        const SizedBox(height: 12),
         if (!c.isPro) ...[
           const SizedBox(height: 14),
           PlanCard(controller: c),
           const SizedBox(height: 14),
         ],
-        const Divider(color: KuralColors.line),
+        Divider(color: context.colors.line),
         if (c.signedIn) ...[
           _Row(
             icon: Icons.restore_rounded,
@@ -524,7 +577,7 @@ class _Profile extends StatelessWidget {
             title: 'Delete account',
             onTap: () => _deleteAccount(context, c),
           ),
-          const Divider(color: KuralColors.line),
+          Divider(color: context.colors.line),
         ],
         if (Env.privacyUrl.isNotEmpty)
           _Row(

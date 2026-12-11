@@ -12,6 +12,7 @@ class WidgetDesign {
     this.text = const Color(0xFFF5F8FB),
     this.muted = const Color(0xFFB8C7D6),
     this.accent = const Color(0xFF59D2CC),
+    this.lightLook,
   });
 
   /// Stored in the reader's settings and checked by the database.
@@ -24,6 +25,13 @@ class WidgetDesign {
   final Color muted;
   final Color accent;
 
+  /// What the design turns into when the app is light. Most designs are a
+  /// colour of the reader's choosing and look the same either way.
+  final WidgetDesign? lightLook;
+
+  WidgetDesign on(Brightness brightness) =>
+      brightness == Brightness.light ? lightLook ?? this : this;
+
   /// Only the first design is free.
   bool get pro => id != widgetDesigns.first.id;
 }
@@ -35,6 +43,16 @@ const widgetDesigns = <WidgetDesign>[
     start: Color(0xFF1F3450),
     end: Color(0xFF122036),
     border: Color(0xFF536B7F),
+    lightLook: WidgetDesign(
+      id: 'glass_dark',
+      name: 'Deep glass',
+      start: Color(0xFFFFFFFF),
+      end: Color(0xFFE4EEF5),
+      border: Color(0xFFA9C3D4),
+      text: Color(0xFF101C2B),
+      muted: Color(0xFF46586E),
+      accent: Color(0xFF0B736E),
+    ),
   ),
   WidgetDesign(
     id: 'midnight',
@@ -134,6 +152,7 @@ class WidgetPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final englishOnly = language == 'english';
+    final look = design.on(Theme.of(context).brightness);
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(compact ? 10 : 18),
@@ -141,9 +160,9 @@ class WidgetPreview extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [design.start, design.end],
+          colors: [look.start, look.end],
         ),
-        border: Border.all(color: design.border),
+        border: Border.all(color: look.border),
         borderRadius: BorderRadius.circular(compact ? 14 : 20),
       ),
       child: Column(
@@ -154,7 +173,7 @@ class WidgetPreview extends StatelessWidget {
             '✦  Nex30',
             style: TextStyle(
               fontSize: compact ? 8 : 11,
-              color: design.accent,
+              color: look.accent,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -166,7 +185,7 @@ class WidgetPreview extends StatelessWidget {
             style: TextStyle(
               fontFamily: englishOnly ? 'PlusJakartaSans' : fontFamily,
               fontSize: compact ? 11 : 16,
-              color: design.text,
+              color: look.text,
             ),
           ),
           if (language == 'bilingual' && !compact) ...[
@@ -175,7 +194,7 @@ class WidgetPreview extends StatelessWidget {
               english,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, color: design.muted),
+              style: TextStyle(fontSize: 11, color: look.muted),
             ),
           ],
         ],

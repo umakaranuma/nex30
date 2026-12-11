@@ -16,6 +16,27 @@ struct KuralEntry: TimelineEntry {
     let text: Color
     let muted: Color
     let accent: Color
+    /// The same four colours for a light app, and which the reader chose:
+    /// "system", "light" or "dark".
+    let lightBackground: [Color]
+    let lightText: Color
+    let lightMuted: Color
+    let lightAccent: Color
+    let appearance: String
+
+    /// This entry in the colours to draw on a phone that is light or dark.
+    func dressed(for scheme: ColorScheme) -> KuralEntry {
+        guard appearance == "light" || (appearance == "system" && scheme == .light) else {
+            return self
+        }
+        return KuralEntry(date: date, tamil: tamil, english: english, author: author,
+                          mood: mood, language: language, isPro: isPro,
+                          background: lightBackground, text: lightText,
+                          muted: lightMuted, accent: lightAccent,
+                          lightBackground: lightBackground, lightText: lightText,
+                          lightMuted: lightMuted, lightAccent: lightAccent,
+                          appearance: appearance)
+    }
 
     /// The line to lead with, in the reader's language.
     var primary: String { language == "english" ? english : tamil }
@@ -78,7 +99,13 @@ struct KuralProvider: TimelineProvider {
                           background: [color("widget_bg_start", "#1F3450"), color("widget_bg_end", "#122036")],
                           text: color("widget_text", "#F5F8FB"),
                           muted: color("widget_muted", "#B8C7D6"),
-                          accent: color("widget_accent", "#59D2CC"))
+                          accent: color("widget_accent", "#59D2CC"),
+                          lightBackground: [color("widget_light_bg_start", "#1F3450"),
+                                            color("widget_light_bg_end", "#122036")],
+                          lightText: color("widget_light_text", "#F5F8FB"),
+                          lightMuted: color("widget_light_muted", "#B8C7D6"),
+                          lightAccent: color("widget_light_accent", "#59D2CC"),
+                          appearance: prefs?.string(forKey: "widget_appearance") ?? "dark")
     }
 }
 
@@ -114,7 +141,12 @@ struct NextThoughtIntent: AppIntent {
 
 struct KuralWidgetView: View {
     @Environment(\.widgetFamily) private var family
-    let entry: KuralEntry
+    @Environment(\.colorScheme) private var scheme
+    let stored: KuralEntry
+
+    init(entry: KuralEntry) { stored = entry }
+
+    private var entry: KuralEntry { stored.dressed(for: scheme) }
 
     var body: some View {
         switch family {

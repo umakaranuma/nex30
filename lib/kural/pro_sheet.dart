@@ -112,33 +112,33 @@ class _ProContentState extends State<_ProContent> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.check_rounded,
                   size: 18,
-                  color: KuralColors.accent,
+                  color: context.colors.accent,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     benefit,
-                    style: const TextStyle(color: KuralColors.muted),
+                    style: TextStyle(color: context.colors.muted),
                   ),
                 ),
               ],
             ),
           ),
-        const Text(
+        Text(
           'Your daily thought, the first chapters of every book, saved and '
           'sharing stay free.',
-          style: TextStyle(color: KuralColors.muted, fontSize: 12),
+          style: TextStyle(color: context.colors.muted, fontSize: 12),
         ),
         const SizedBox(height: 12),
         if (loading)
           const Center(child: CircularProgressIndicator())
         else if (plans.isEmpty) ...[
-          const Text(
+          Text(
             'Plans are not available on this device yet.',
-            style: TextStyle(color: KuralColors.muted),
+            style: TextStyle(color: context.colors.muted),
           ),
           if (c.billingAvailable)
             TextButton(onPressed: _load, child: const Text('Try again')),
@@ -152,8 +152,8 @@ class _ProContentState extends State<_ProContent> {
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(
                     color: option.kind == chosen
-                        ? KuralColors.accent
-                        : KuralColors.line,
+                        ? context.colors.accent
+                        : context.colors.line,
                   ),
                 ),
                 child: ListTile(
@@ -211,7 +211,7 @@ class _ProContentState extends State<_ProContent> {
                     '${plan.trialDays > 0 ? ' after the free trial' : ''}. '
                     'Renews until canceled in your store.',
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 11, color: KuralColors.muted),
+          style: TextStyle(fontSize: 11, color: context.colors.muted),
         ),
         const LegalLinks(),
       ],

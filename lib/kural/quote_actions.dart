@@ -66,8 +66,8 @@ class _DetailsContent extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             quote.transliteration,
-            style: const TextStyle(
-              color: KuralColors.muted,
+            style: TextStyle(
+              color: context.colors.muted,
               fontStyle: FontStyle.italic,
               fontSize: 12,
             ),
@@ -75,14 +75,14 @@ class _DetailsContent extends StatelessWidget {
         ],
         if (quote.english.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text(quote.english, style: const TextStyle(color: KuralColors.muted)),
+          Text(quote.english, style: TextStyle(color: context.colors.muted)),
         ],
         const SizedBox(height: 18),
         Text(quote.source),
         if (quote.chapterEnglish.isNotEmpty)
           Text(
             '${quote.bookEnglish} · ${quote.chapterEnglish}',
-            style: const TextStyle(color: KuralColors.muted),
+            style: TextStyle(color: context.colors.muted),
           ),
         TextButton.icon(
           onPressed: () {
@@ -95,9 +95,9 @@ class _DetailsContent extends StatelessWidget {
         ),
         if (quote.id.startsWith('sagius-')) ...[
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'English selection: Sagius (CC BY 4.0). Tamil rendering: Nex30.',
-            style: TextStyle(color: KuralColors.muted, fontSize: 12),
+            style: TextStyle(color: context.colors.muted, fontSize: 12),
           ),
           TextButton(
             onPressed: () =>
@@ -199,35 +199,42 @@ class _ShareContentState extends State<_ShareContent> {
               ),
               borderRadius: BorderRadius.circular(20),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (watermark)
-                  const Text(
-                    'Nex30',
-                    style: TextStyle(
-                      color: KuralColors.accent,
-                      fontWeight: FontWeight.w700,
+            // The picture is dark whatever theme the app is in.
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: KuralColors.dark.text),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (watermark)
+                    Text(
+                      'Nex30',
+                      style: TextStyle(
+                        color: KuralColors.dark.accent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  const SizedBox(height: 28),
+                  Text(
+                    widget.quote.tamil,
+                    style: const TextStyle(
+                      fontFamily: 'NotoSansTamil',
+                      fontSize: 20,
                     ),
                   ),
-                const SizedBox(height: 28),
-                Text(
-                  widget.quote.tamil,
-                  style: const TextStyle(
-                    fontFamily: 'NotoSansTamil',
-                    fontSize: 20,
-                  ),
-                ),
-                if (widget.quote.english.isNotEmpty) ...[
-                  const SizedBox(height: 12),
+                  if (widget.quote.english.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      widget.quote.english,
+                      style: TextStyle(color: KuralColors.dark.muted),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
                   Text(
-                    widget.quote.english,
-                    style: const TextStyle(color: KuralColors.muted),
+                    widget.quote.source,
+                    style: const TextStyle(fontSize: 11),
                   ),
                 ],
-                const SizedBox(height: 18),
-                Text(widget.quote.source, style: const TextStyle(fontSize: 11)),
-              ],
+              ),
             ),
           ),
         ),
