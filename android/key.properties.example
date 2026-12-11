@@ -1,0 +1,6 @@
+# Copy to key.properties (ignored by git) and fill in. Never commit real values.
+# storeFile is relative to android/, or an absolute path with forward slashes.
+storePassword=
+keyPassword=
+keyAlias=upload
+storeFile=keystore/nex30-upload.jks

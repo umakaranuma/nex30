@@ -6,9 +6,8 @@ Prepared 11 December 2026. Replace everything in `[SQUARE BRACKETS]`.
 
 | # | Missing | Why it blocks you |
 |---|---------|-------------------|
-| 1 | Release signing key (`android/key.properties` does not exist) | Release builds are signed with debug keys, which Play rejects |
-| 2 | Publish the website: the pages are in `fynux_web/public/nex30/` but not pushed | Play needs working privacy and deletion links |
-| 3 | RevenueCat Google key and subscriptions (key is empty) | The Pro sheet says "Plans are not available on this device yet" |
+| 1 | Publish the website: the pages are in `fynux_web/public/nex30/` but not pushed | Play needs working privacy and deletion links |
+| 2 | RevenueCat Google key and subscriptions (key is empty) | The Pro sheet says "Plans are not available on this device yet" |
 
 ## Timeline
 
@@ -133,39 +132,58 @@ if the app's screens change.
 
 ### Data safety
 
-- Collects data: **Yes**. Encrypted in transit: **Yes**. Users can ask for deletion: **Yes**.
-- Deletion link: `https://fynux-web.vercel.app/nex30/delete-account`
-- Data shared with third parties: **No** (Supabase, RevenueCat and Brevo work for you as service providers).
+**Data collection and security**
 
-| Data type | Required? | Purpose |
-|-----------|-----------|---------|
+| Question | Answer |
+|----------|--------|
+| Collects or shares required data types | Yes |
+| All data encrypted in transit | Yes |
+| Account creation methods | Username and password |
+| Delete account URL | `https://fynux-web.vercel.app/nex30/delete-account` |
+| Delete some data without deleting the account (optional) | No |
+| Additional badges | Leave unticked |
+
+**Data types, and usage for each.** Every one is Collected, not Shared, and not
+processed ephemerally. Supabase, RevenueCat and Brevo are service providers.
+
+| Data type | Required or optional | Purposes |
+|-----------|----------------------|----------|
+| Location: Approximate location | Required | App functionality, Analytics |
 | Personal info: Name | Optional | Account management |
-| Personal info: Email address | Optional | Account management, app functionality |
-| Personal info: User IDs | Optional | Account management, app functionality |
-| Financial info: Purchase history | Optional | App functionality |
+| Personal info: Email address | Optional | App functionality, Account management |
+| Personal info: User IDs | Optional | App functionality, Account management |
+| Financial info: Purchase history | Required | App functionality, Analytics |
 | App activity: Other user-generated content (collection names) | Optional | App functionality |
 | App activity: Other actions (saved thoughts, widget settings) | Optional | App functionality |
+| Device or other IDs (RevenueCat's install ID) | Required | App functionality |
 
 Nex30 has no ads and no analytics SDK. If you add one, update this form.
 
 ## Step 6. Signing key
 
-Run once, in PowerShell. It asks you to choose a password.
+Done: the upload key was created on 11 December 2026. Do not create another.
 
-```powershell
-& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkey -v -keystore "$env:USERPROFILE\nex30-upload.jks" -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+| File (never committed) | Holds |
+|------------------------|-------|
+| `android/keystore/nex30-upload.jks` | The key (alias `upload`, RSA 2048, valid until 2054) |
+| `android/key.properties` | Its password and path |
+
+A copy of both is in `%USERPROFILE%\nex30-keys\` on the build computer. Also
+keep one **off that computer** (password manager or private drive): git does not
+hold these files, so a fresh clone or `git clean -x` will not have them.
+
+Upload key SHA-256, to compare with Play Console › App integrity:
+
+```
+AD:C8:4F:FB:E4:FE:B6:F7:3C:85:67:36:CD:EF:2C:4B:A1:CD:8B:C2:5D:1D:22:BB:01:74:9F:B4:A0:88:07:00
 ```
 
-Create `android/key.properties` (already ignored by git):
+On another computer, copy both files back to the paths above
+(`android/key.properties.example` shows the format). Without them a release
+build is signed with debug keys, which Play rejects.
 
-```
-storePassword=YOUR_PASSWORD
-keyPassword=YOUR_PASSWORD
-keyAlias=upload
-storeFile=C:/Users/YOUR_WINDOWS_NAME/nex30-upload.jks
-```
-
-Back up the `.jks` file and password somewhere safe. Keep Play App Signing on.
+Keep Play App Signing on: Google then holds the app signing key, and a lost
+upload key can be reset from Play Console.
 
 ## Step 7. Build
 

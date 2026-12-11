@@ -6,10 +6,14 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Release signing is read from android/key.properties (never committed).
+// Release signing is read from android/key.properties (never committed);
+// key.properties.example shows the keys. storeFile is relative to android/.
 val keystore = Properties()
 val keystoreFile = rootProject.file("key.properties")
 if (keystoreFile.exists()) keystoreFile.inputStream().use { keystore.load(it) }
+
+fun signing(name: String): String =
+    requireNotNull(keystore.getProperty(name)) { "android/key.properties has no $name" }
 
 android {
     namespace = "com.fynux.nex30"
@@ -35,10 +39,10 @@ android {
     signingConfigs {
         if (keystoreFile.exists()) {
             create("release") {
-                storeFile = file(keystore.getProperty("storeFile"))
-                storePassword = keystore.getProperty("storePassword")
-                keyAlias = keystore.getProperty("keyAlias")
-                keyPassword = keystore.getProperty("keyPassword")
+                storeFile = rootProject.file(signing("storeFile"))
+                storePassword = signing("storePassword")
+                keyAlias = signing("keyAlias")
+                keyPassword = signing("keyPassword")
             }
         }
     }
