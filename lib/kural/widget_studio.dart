@@ -35,9 +35,13 @@ class _WidgetStudioState extends State<WidgetStudio> {
   }
 
   Future<void> _addWidget() async {
-    if (await c.widgetBridge.canPin()) {
-      await c.widgetBridge.pin();
-    } else if (mounted) {
+    var offered = false;
+    try {
+      offered = await c.widgetBridge.pin();
+    } catch (error) {
+      debugPrint('Could not offer the widget: $error');
+    }
+    if (!offered && mounted) {
       await showInfo(
         context,
         'Add Nex30 to your home screen',
@@ -54,6 +58,7 @@ class _WidgetStudioState extends State<WidgetStudio> {
       design: design,
       tamil: quote?.tamil ?? '',
       english: quote?.english ?? '',
+      author: quote?.tamilSource ?? '',
       language: settings.language,
       fontFamily: _font(settings.font),
       compact: compact,

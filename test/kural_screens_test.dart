@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nex30/kural/catalog_store.dart';
 import 'package:nex30/kural/errors.dart';
@@ -87,6 +88,12 @@ class _Phone extends LockScreen {
 }
 
 /// A widget on which "Calm" was tapped while the app was closed.
+/// A phone that can pin, running an app whose Android side is out of date.
+class _StaleBridge extends KuralWidgetBridge {
+  @override
+  Future<bool> canPin() async => true;
+}
+
 class _TappedBridge extends KuralWidgetBridge {
   String? chosen = 'calm';
 
@@ -549,6 +556,23 @@ void main() {
       );
     }
     expect(hexColor(const Color(0xFF0B1423)), '#0B1423');
+  });
+
+  test('an app not yet rebuilt still opens the add widget sheet', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const plugin = MethodChannel('home_widget');
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(plugin, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(plugin, null));
+
+    // Nothing answers our own channel, as on a phone before a full rebuild.
+    expect(await _StaleBridge().pin(), isTrue);
+    expect(calls, ['requestPinWidget']);
   });
 
   test('server errors read as sentences', () {

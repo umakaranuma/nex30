@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// A look for the home screen widget. Android draws the background from the
@@ -136,6 +138,7 @@ class WidgetPreview extends StatelessWidget {
     required this.tamil,
     required this.english,
     required this.language,
+    this.author = '',
     this.fontFamily = 'NotoSansTamil',
     this.compact = false,
   });
@@ -143,6 +146,7 @@ class WidgetPreview extends StatelessWidget {
   final WidgetDesign design;
   final String tamil;
   final String english;
+  final String author;
   final String language;
   final String fontFamily;
 
@@ -152,53 +156,223 @@ class WidgetPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final englishOnly = language == 'english';
+    final line = englishOnly ? english : tamil;
     final look = design.on(Theme.of(context).brightness);
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(compact ? 10 : 18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [look.start, look.end],
+    // As on the home screen: the shorter the thought, the bigger it is set.
+    final size = line.length <= 30
+        ? 26.0
+        : line.length <= 60
+        ? 21.0
+        : 17.0;
+    final art = compact ? 76.0 : 140.0;
+    // A picture of the widget, so its words keep their place at any text size.
+    return MediaQuery.withNoTextScaling(
+      child: Container(
+        width: double.infinity,
+        height: compact ? null : 200,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [look.start, look.end],
+          ),
+          border: Border.all(color: look.border),
+          borderRadius: BorderRadius.circular(compact ? 14 : 20),
         ),
-        border: Border.all(color: look.border),
-        borderRadius: BorderRadius.circular(compact ? 14 : 20),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '✦  Nex30',
-            style: TextStyle(
-              fontSize: compact ? 8 : 11,
-              color: look.accent,
-              fontWeight: FontWeight.w700,
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            Positioned(
+              right: -art / 4,
+              bottom: -art / 4,
+              width: art,
+              height: art,
+              child: CustomPaint(
+                painter: _KolamPainter(look.accent.withValues(alpha: 0.2)),
+              ),
             ),
-          ),
-          SizedBox(height: compact ? 6 : 10),
-          Text(
-            englishOnly ? english : tamil,
-            maxLines: compact ? 2 : 4,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: englishOnly ? 'PlusJakartaSans' : fontFamily,
-              fontSize: compact ? 11 : 16,
-              color: look.text,
-            ),
-          ),
-          if (language == 'bilingual' && !compact) ...[
-            const SizedBox(height: 7),
-            Text(
-              english,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, color: look.muted),
+            Padding(
+              padding: compact
+                  ? const EdgeInsets.all(10)
+                  : const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '✦  Nex30',
+                          style: TextStyle(
+                            fontSize: compact ? 8 : 12,
+                            color: look.accent,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      if (!compact)
+                        Text(
+                          _today(),
+                          style: TextStyle(fontSize: 11, color: look.muted),
+                        ),
+                    ],
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: LayoutBuilder(
+                        builder: (context, box) => FittedBox(
+                          fit: BoxFit.scaleDown,
+                          // A couplet keeps its own lines, set smaller.
+                          child: SizedBox(
+                            width: line.contains('\n') ? null : box.maxWidth,
+                            child: Text(
+                              line,
+                              maxLines: compact ? 2 : 4,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: englishOnly
+                                    ? 'PlusJakartaSans'
+                                    : fontFamily,
+                                fontSize: compact ? 11 : size,
+                                height: 1.4,
+                                color: look.text,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (!compact) ...[
+                    CustomPaint(
+                      size: const Size(72, 10),
+                      painter: _DividerPainter(look.accent),
+                    ),
+                    const SizedBox(height: 4),
+                    if (language == 'bilingual' && english.isNotEmpty)
+                      Text(
+                        english,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12, color: look.muted),
+                      ),
+                    if (author.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: look.text.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(
+                          author,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10, color: look.muted),
+                        ),
+                      ),
+                    ],
+                  ],
+                ],
+              ),
             ),
           ],
-        ],
+        ),
       ),
     );
   }
+
+  /// "Fri, 11 Dec", as the home screen widget writes it.
+  static String _today() {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final now = DateTime.now();
+    return '${days[now.weekday - 1]}, ${now.day} ${months[now.month - 1]}';
+  }
+}
+
+/// The kolam in the widget's corner, the shape of kural_widget_kolam.xml.
+class _KolamPainter extends CustomPainter {
+  const _KolamPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8;
+    final dot = Paint()..color = color;
+    // Drawn on a 100 by 100 sheet, then fitted to the space.
+    canvas.scale(size.shortestSide / 100);
+    canvas.drawCircle(const Offset(50, 50), 9, line);
+    canvas.drawCircle(const Offset(50, 50), 47, line);
+    final petal = Path()
+      ..moveTo(50, 50)
+      ..cubicTo(40, 36, 40, 18, 50, 6)
+      ..cubicTo(60, 18, 60, 36, 50, 50);
+    for (var i = 0; i < 8; i++) {
+      canvas.drawPath(petal, line);
+      canvas.save();
+      _turn(canvas, math.pi / 8);
+      canvas.drawCircle(const Offset(50, 15), 2.4, dot);
+      canvas.restore();
+      _turn(canvas, math.pi / 4);
+    }
+  }
+
+  void _turn(Canvas canvas, double angle) {
+    canvas
+      ..translate(50, 50)
+      ..rotate(angle)
+      ..translate(-50, -50);
+  }
+
+  @override
+  bool shouldRepaint(_KolamPainter old) => old.color != color;
+}
+
+/// A short line broken by a diamond, between the thought and its meaning.
+class _DividerPainter extends CustomPainter {
+  const _DividerPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(const Offset(6, 5), const Offset(28, 5), paint);
+    canvas.drawLine(const Offset(44, 5), const Offset(66, 5), paint);
+    canvas.drawPath(
+      Path()
+        ..moveTo(36, 1)
+        ..lineTo(40, 5)
+        ..lineTo(36, 9)
+        ..lineTo(32, 5)
+        ..close(),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DividerPainter old) => old.color != color;
 }

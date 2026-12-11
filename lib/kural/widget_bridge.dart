@@ -101,8 +101,18 @@ class KuralWidgetBridge {
       Platform.isAndroid &&
       (await HomeWidget.isRequestPinWidgetSupported() ?? false);
 
-  /// Not home_widget's own request, which sends no picture of the widget.
-  Future<void> pin() async {
-    if (await canPin()) await _android.invokeMethod<void>('pin');
+  /// Opens the phone's "Add to home screen" sheet with a picture of this
+  /// reader's widget. False when the phone has no such sheet.
+  Future<bool> pin() async {
+    if (!await canPin()) return false;
+    try {
+      await _android.invokeMethod<void>('pin');
+    } catch (error) {
+      // home_widget's request opens the same sheet, only with a plain sample.
+      // Needed when new Dart is hot reloaded into an app not yet rebuilt.
+      debugPrint('Widget picture not sent: $error');
+      await HomeWidget.requestPinWidget(androidName: androidProvider);
+    }
+    return true;
   }
 }

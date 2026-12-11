@@ -109,6 +109,28 @@ struct KuralProvider: TimelineProvider {
     }
 }
 
+/// A kolam-like flower for the widget's corner: eight petals in a ring.
+private struct Kolam: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let centre = CGPoint(x: rect.midX, y: rect.midY)
+        let radius = min(rect.width, rect.height) / 2
+        for i in 0..<8 {
+            let angle = CGFloat(i) * .pi / 4
+            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                CGPoint(x: centre.x + (x * cos(angle) - y * sin(angle)) * radius,
+                        y: centre.y + (x * sin(angle) + y * cos(angle)) * radius)
+            }
+            path.move(to: centre)
+            path.addCurve(to: point(0, -0.88), control1: point(-0.2, -0.28), control2: point(-0.2, -0.64))
+            path.addCurve(to: centre, control1: point(0.2, -0.64), control2: point(0.2, -0.28))
+        }
+        path.addEllipse(in: CGRect(x: centre.x - radius * 0.94, y: centre.y - radius * 0.94,
+                                   width: radius * 1.88, height: radius * 1.88))
+        return path
+    }
+}
+
 @available(iOS 17.0, *)
 struct SelectMoodIntent: AppIntent {
     static var title: LocalizedStringResource = "Choose Nex30 mood"
@@ -166,11 +188,24 @@ struct KuralWidgetView: View {
         }
     }
 
+    /// The shorter the thought, the bigger it is set.
+    private var primarySize: CGFloat {
+        entry.primary.count <= 30 ? 24 : (entry.primary.count <= 60 ? 20 : 16)
+    }
+
     private var home: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("✦  Nex30").font(.caption2.bold()).foregroundStyle(entry.accent)
+        VStack(alignment: .center, spacing: 6) {
+            HStack {
+                Text("✦  Nex30").font(.caption2.bold()).foregroundStyle(entry.accent)
+                Spacer()
+                Text(entry.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                    .font(.caption2).foregroundStyle(entry.muted)
+            }
             Text(entry.primary)
-                .font(.system(size: 16, weight: .semibold)).lineLimit(4).foregroundStyle(entry.text)
+                .font(.system(size: primarySize, weight: .semibold)).lineLimit(4)
+                .minimumScaleFactor(0.6).multilineTextAlignment(.center)
+                .foregroundStyle(entry.text)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             if entry.language == "bilingual" {
                 Text(entry.english).font(.caption2).lineLimit(2).foregroundStyle(entry.muted)
             }
@@ -195,9 +230,14 @@ struct KuralWidgetView: View {
             }
         }
         .padding(4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .containerBackground(for: .widget) {
-            LinearGradient(colors: entry.background, startPoint: .topLeading, endPoint: .bottomTrailing)
+            ZStack(alignment: .bottomTrailing) {
+                LinearGradient(colors: entry.background, startPoint: .topLeading, endPoint: .bottomTrailing)
+                Kolam().stroke(entry.accent.opacity(0.2), lineWidth: 1.2)
+                    .frame(width: 130, height: 130).offset(x: 34, y: 34)
+            }
         }
     }
 }

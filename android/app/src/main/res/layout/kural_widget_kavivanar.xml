@@ -1,19 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
     android:id="@+id/widget_body" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:padding="16dp" android:background="@drawable/kural_widget_glass_auto">
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:id="@+id/widget_label" android:text="✦  Nex30" android:textColor="@color/widget_glass_accent" android:textSize="12sp" android:textStyle="bold" />
-    <TextView android:id="@+id/widget_tamil" android:text="அகர முதல எழுத்தெல்லாம் ஆதி பகவன் முதற்றே உலகு." android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="1" android:layout_marginTop="10dp" android:gravity="center_vertical"
-        android:maxLines="4" android:ellipsize="end" android:fontFamily="@font/kavivanar"
-        android:textColor="@color/widget_glass_text" android:textSize="17sp" />
-    <TextView android:id="@+id/widget_english" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:maxLines="2" android:ellipsize="end" android:textColor="@color/widget_glass_muted" android:textSize="11sp" />
-    <TextView android:id="@+id/widget_author" android:text="திருவள்ளுவர் · குறள் 1" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="6dp" android:textColor="@color/widget_glass_muted" android:textSize="10sp" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="8dp" android:orientation="horizontal">
+    android:background="@drawable/kural_widget_glass_auto">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+    <!-- The kolam in the corner breathes slowly: two strengths of it, cross-faded. -->
+    <ViewFlipper android:id="@+id/widget_art" android:layout_width="140dp" android:layout_height="140dp"
+        android:layout_gravity="bottom|end" android:layout_marginEnd="-34dp" android:layout_marginBottom="-34dp"
+        android:autoStart="true" android:flipInterval="3500"
+        android:inAnimation="@anim/kural_art_in" android:outAnimation="@anim/kural_art_out">
+        <ImageView android:id="@+id/widget_art_strong" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:alpha="0.26" android:importantForAccessibility="no"
+            android:src="@drawable/kural_widget_kolam" android:tint="@color/widget_glass_accent" />
+        <ImageView android:id="@+id/widget_art_soft" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:alpha="0.09" android:importantForAccessibility="no"
+            android:src="@drawable/kural_widget_kolam" android:tint="@color/widget_glass_accent" />
+    </ViewFlipper>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp"
+        android:paddingTop="14dp" android:paddingBottom="12dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <TextView android:id="@+id/widget_label" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:text="✦  Nex30" android:textColor="@color/widget_glass_accent" android:textSize="12sp" android:textStyle="bold" />
+            <TextClock android:id="@+id/widget_date" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:format12Hour="EEE, d MMM" android:format24Hour="EEE, d MMM"
+                android:textColor="@color/widget_glass_muted" android:textSize="11sp" />
+        </LinearLayout>
+        <!-- Grows or shrinks the words to fill whatever room the widget has. -->
+        <TextView android:id="@+id/widget_tamil" android:text="அகர முதல எழுத்தெல்லாம் ஆதி பகவன் முதற்றே உலகு."
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="4dp"
+            android:gravity="center" android:maxLines="4" android:ellipsize="end" android:fontFamily="@font/kavivanar"
+            android:textColor="@color/widget_glass_text" android:textSize="18sp"
+            android:autoSizeTextType="uniform" android:autoSizeMinTextSize="13sp"
+            android:autoSizeMaxTextSize="30sp" android:autoSizeStepGranularity="1sp" />
+        <ImageView android:id="@+id/widget_divider" android:layout_width="72dp" android:layout_height="10dp"
+            android:layout_gravity="center_horizontal" android:layout_marginTop="2dp" android:layout_marginBottom="4dp"
+            android:importantForAccessibility="no" android:src="@drawable/kural_widget_divider"
+            android:tint="@color/widget_glass_accent" />
+        <TextView android:id="@+id/widget_english" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center" android:maxLines="2" android:ellipsize="end"
+            android:textColor="@color/widget_glass_muted" android:textSize="12sp" />
+        <TextView android:id="@+id/widget_author" android:text="திருவள்ளுவர் · குறள் 1"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_horizontal"
+            android:layout_marginTop="6dp" android:paddingStart="10dp" android:paddingEnd="10dp"
+            android:paddingTop="2dp" android:paddingBottom="2dp" android:maxLines="1" android:ellipsize="end"
+            android:background="@drawable/kural_widget_chip_glass_auto"
+            android:textColor="@color/widget_glass_muted" android:textSize="10sp" />
+    </LinearLayout>
+    </FrameLayout>
+    <LinearLayout android:id="@+id/widget_moods" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="16dp" android:paddingEnd="12dp" android:paddingBottom="12dp">
         <TextView android:id="@+id/mood_daily" android:visibility="gone" style="@style/KuralWidgetMood" android:text="Daily" />
         <TextView android:id="@+id/mood_sad" android:visibility="gone" style="@style/KuralWidgetMood" android:text="Sad" />
         <TextView android:id="@+id/mood_focus" android:visibility="gone" style="@style/KuralWidgetMood" android:text="Focus" />
@@ -21,4 +58,3 @@
         <TextView android:id="@+id/mood_next" android:visibility="gone" style="@style/KuralWidgetMood" android:text="Next ›" />
     </LinearLayout>
 </LinearLayout>
-

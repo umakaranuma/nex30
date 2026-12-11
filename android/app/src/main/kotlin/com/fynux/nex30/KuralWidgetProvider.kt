@@ -10,12 +10,20 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetPlugin
 
 class KuralWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { render(context, manager, it) }
+    }
+
+    /** A resized widget has room for more, or less. */
+    override fun onAppWidgetOptionsChanged(
+        context: Context, manager: AppWidgetManager, id: Int, options: Bundle,
+    ) {
+        render(context, manager, id)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -73,22 +81,43 @@ class KuralWidgetProvider : AppWidgetProvider() {
         } catch (_: IllegalArgumentException) {
             Color.parseColor(fallback)
         }
-        fun tint(viewId: Int, key: String, fallback: String) {
+        /** Gives [method] of a view the colour called [key] in this design. */
+        fun paint(viewId: Int, method: String, key: String, fallback: String) {
             val dark = color("widget_$key", fallback)
             val light = if (glass) color("widget_light_$key", fallback) else dark
             if (swaps && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                views.setColorInt(viewId, "setTextColor", light, dark)
+                views.setColorInt(viewId, method, light, dark)
             } else {
-                views.setTextColor(viewId, if (lightNow) light else dark)
+                views.setInt(viewId, method, if (lightNow) light else dark)
             }
         }
+        fun tint(viewId: Int, key: String, fallback: String) = paint(viewId, "setTextColor", key, fallback)
+
         views.setTextViewText(R.id.widget_tamil, thought.primary)
         views.setTextViewText(R.id.widget_english, thought.secondary)
         views.setTextViewText(R.id.widget_author, thought.author)
         tint(R.id.widget_label, "accent", "#59D2CC")
+        tint(R.id.widget_date, "muted", "#B8C7D6")
         tint(R.id.widget_tamil, "text", "#F5F8FB")
         tint(R.id.widget_english, "muted", "#B8C7D6")
         tint(R.id.widget_author, "muted", "#B8C7D6")
+        for (art in listOf(R.id.widget_art_strong, R.id.widget_art_soft, R.id.widget_divider)) {
+            paint(art, "setColorFilter", "accent", "#59D2CC")
+        }
+        // On a short widget the words come first: the ornament line goes and the
+        // translation keeps to one line. Zero means the size is not known yet.
+        val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(id)
+        val height = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
+        val width = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
+        // A couplet or verse keeps its own lines, set a little smaller, where
+        // there is the width for it. Anything else may wrap as it needs.
+        val lines = thought.primary.count { it == '\n' } + 1
+        val narrow = width in 1..259
+        views.setInt(R.id.widget_tamil, "setMaxLines", if (lines > 1 && !narrow) lines else 4)
+        val short = height in 1..(if (pro) 200 else 160)
+        views.setViewVisibility(R.id.widget_divider, if (short) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.widget_english, if (thought.secondary.isEmpty()) View.GONE else View.VISIBLE)
+        views.setInt(R.id.widget_english, "setMaxLines", if (short) 1 else 2)
         val open = Intent(context, MainActivity::class.java)
         views.setOnClickPendingIntent(R.id.widget_body, PendingIntent.getActivity(context, id, open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
@@ -104,11 +133,13 @@ class KuralWidgetProvider : AppWidgetProvider() {
             glass && lightNow -> R.drawable.kural_widget_selected_glass_light
             else -> R.drawable.kural_widget_selected
         }
+        views.setInt(R.id.widget_author, "setBackgroundResource", chip)
+        views.setViewVisibility(R.id.widget_moods, if (pro) View.VISIBLE else View.GONE)
         val moodButtons = listOf(R.id.mood_daily to "daily", R.id.mood_sad to "sad",
             R.id.mood_focus to "focus", R.id.mood_calm to "calm",
             R.id.mood_next to ThoughtControls.NEXT)
         moodButtons.forEachIndexed { i, (viewId, value) ->
-            views.setViewVisibility(viewId, if (pro) android.view.View.VISIBLE else android.view.View.GONE)
+            views.setViewVisibility(viewId, if (pro) View.VISIBLE else View.GONE)
             val intent = Intent(context, KuralWidgetProvider::class.java).setAction(ThoughtControls.ACTION + value)
             views.setOnClickPendingIntent(viewId, PendingIntent.getBroadcast(context, id * 10 + i,
                 intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
