@@ -265,7 +265,7 @@ void main() {
     expect(find.text('Save 13%'), findsOneWidget);
     expect(find.text('Save 49%'), findsOneWidget);
     // Quarterly and Yearly only.
-    expect(find.text('7 days free trial'), findsNWidgets(2));
+    expect(find.textContaining('7 days free ·'), findsNWidgets(2));
     expect(find.textContaining('Checkout is not available'), findsOneWidget);
     expect(find.textContaining('Subscribe for'), findsNothing);
   });
